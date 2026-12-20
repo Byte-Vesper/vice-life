@@ -1,0 +1,182 @@
+-- This resource owns data/db/friends-wardrobe.db. No bundled resource is changed.
+local legacyLooks=store.get("looks") or {}
+local legacyEquipped=store.get("equipped") or {}
+local profiles,restoreWaiting,deferredRestore,lastSaveLook={}, {}, {}, {}
+local ready=false
+local function owner(id) local p=player(id);return p and p.key end
+local function valid_hex(text,size) return type(text)=="string" and #text==size and text:match("^[0-9a-f]+$")~=nil end
+local function label(text) return type(text)=="string" and #text>=1 and #text<=32 and not text:find("%c") end
+local function outfit_ok(look)
+    if look.outfit==nil or look.outfit==false then return true end
+    local gender=BODY_HINTS[look.model]
+    if not gender or type(look.outfit)~="table" or type(look.outfit.items)~="table" or #look.outfit.items~=3 then return false end
+    local categories={}
+    for _,id in look.outfit.items do local piece=GARMENTS[id]
+        if not piece or (piece.gender~=0 and piece.gender~=gender) or categories[piece.category] then return false end
+        categories[piece.category]=true
+    end
+    return categories.Tops and categories.Trousers and categories.Shoes
+end
+local function look_ok(look)
+    return type(look)=="table" and (look.model==false or (valid_hex(look.model,16) and valid_hex(look.preset,8))) and (look.observedPreset==nil or valid_hex(look.observedPreset,8)) and outfit_ok(look)
+end
+local function copylook(look)
+    return {model=look.model,preset=if look.model then look.preset else false,observedPreset=look.observedPreset,
+        outfit=if look.outfit then {items=table.clone(look.outfit.items)} else nil}
+end
+local function reply(id,key,message,ok,requestId)
+    if owner(id)~=key then return end
+    local p=profiles[key]
+    net.emit(id,"wardrobe:looks",{looks=if p and p.loaded then p.looks else {},message=message,ok=ok,requestId=requestId})
+end
+local function restore(id,look)
+    if not restoreWaiting[id] then return end
+    local key=owner(id);local who=player(id);local p=key and profiles[key]
+    if not p or not p.loaded then deferredRestore[id]=look;return end
+    if not who or who.zone~=0 or type(look)~="table" then return end
+    restoreWaiting[id]=nil;deferredRestore[id]=nil
+    local saved=p.equipped
+    if saved and saved.model==look.ped and (saved.preset==look.preset or (saved.observedPreset and saved.observedPreset==look.preset)) then
+        print("wardrobe: restoring confirmed outfit for player #"..id)
+        net.emit(id,"wardrobe:restore",saved)
+    elseif saved then print("wardrobe: restore skipped because the restored character/preset differs for player #"..id) end
+end
+local commit
+commit=function(key,looks,equipped,done)
+    local p=profiles[key]
+    if not p or p.busy or p.blocked then return false end
+    p.busy=true
+    db.transaction({{query="INSERT INTO wardrobe_profiles(owner,payload) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET payload=excluded.payload",
+        values={key,json.encode({looks=looks,equipped=equipped or false})}}},function(ok,err)
+        p.busy=false
+        if ok and not err then p.looks,p.equipped=looks,equipped or false
+        else p.blocked=true;print("wardrobe: database commit failed; preserve the database and investigate: "..tostring(err)) end
+        if done then done(ok==true and not err,err) end
+        if p.deferredEquipped and not p.blocked then
+            local nextLook=p.deferredEquipped;p.deferredEquipped=nil
+            commit(key,p.looks,nextLook.value,nil)
+        end
+    end)
+    return true
+end
+local function notify_loaded(key)
+    for _,who in players() do if who.key==key then
+        reply(who.id,key,"Saved looks loaded from the wardrobe database.")
+        local seen=lastSaveLook[who.id]
+        if deferredRestore[who.id] then restore(who.id,deferredRestore[who.id])
+        elseif seen and seen.key==key then restore(who.id,seen.look) end
+    end end
+end
+local function load(id)
+    local key=owner(id);if not key or not ready then return nil end
+    if profiles[key] then return profiles[key] end
+    local p={loaded=false,busy=false,blocked=false};profiles[key]=p
+    db.one("SELECT payload FROM wardrobe_profiles WHERE owner=?",{key},function(row,err)
+        if err then p.blocked=true;reply(id,key,"Wardrobe database could not be read. Host review is required.",false);return end
+        local data
+        if row then
+            local ok,result=pcall(json.decode,row.payload)
+            if ok then data=result end
+        else data={looks=legacyLooks[key] or {},equipped=legacyEquipped[key] or false} end
+        local valid=type(data)=="table" and type(data.looks)=="table" and #data.looks<=12
+        if valid then for _,look in data.looks do if not label(look.name) or not look_ok(look) then valid=false;break end end end
+        if valid and data.equipped and not look_ok(data.equipped) then valid=false end
+        if not valid then p.blocked=true;reply(id,key,"Stored wardrobe data needs host review. It has been preserved.",false);return end
+        if row then p.looks,p.equipped,p.loaded=data.looks,data.equipped or false,true;notify_loaded(key)
+        else
+            commit(key,data.looks,data.equipped,function(ok)
+                if ok then p.loaded=true;print("wardrobe: migrated "..#data.looks.." cached looks into its database");notify_loaded(key)
+                else reply(id,key,"Wardrobe migration could not commit. Existing looks have been preserved.",false) end
+            end)
+        end
+    end)
+    return p
+end
+local function available(src,requestId)
+    local key=owner(src);local p=load(src)
+    if not key then return nil end
+    if not p or not p.loaded or p.blocked or p.busy then
+        reply(src,key,if p and p.blocked then "Wardrobe storage needs host review. No changes were saved." else "Wardrobe storage is loading or busy. Refresh shortly.",false,requestId)
+        return nil
+    end
+    return p,key
+end
+net.on("wardrobe:list",function(src) local p,key=available(src);if p then reply(src,key) end end)
+net.on("wardrobe:authorize",function(src,request)
+    local p=player(src)
+    if not p or type(request)~="table" or type(request.id)~="number" or request.id%1~=0 then return end
+    local why=nil
+    if p.zone~=0 then why="Character changes are available in free roam only. Leave story mode first."
+    elseif not look_ok(request) then why="The look does not match the model, preset and clothing catalog."
+    elseif request.outfit then
+        local profile=load(src)
+        if not profile or not profile.loaded or profile.busy or profile.blocked then why="Wardrobe storage is not ready to save an outfit yet. Refresh shortly." end
+    end
+    net.emit(src,"wardrobe:authorized",{id=request.id,ok=why==nil,message=why})
+end)
+net.on("wardrobe:save",function(src,name,look,requestId)
+    local p,key=available(src,requestId);if not p then return end
+    if not label(name) or not look_ok(look) then return reply(src,key,"Enter a name of 1–32 bytes and finish applying a valid look first.",false,requestId) end
+    local list=table.clone(p.looks);local index=nil
+    for i,item in list do if item.name==name then index=i;break end end
+    if not index and #list>=12 then return reply(src,key,"Twelve looks are already saved. Replace a name or delete one.",false,requestId) end
+    local entry=copylook(look);entry.name=name
+    if index then list[index]=entry else table.insert(list,entry) end
+    commit(key,list,p.equipped,function(ok)
+        print("wardrobe: database save "..(if ok then "committed" else "failed").." for player #"..src.."; slots="..#list)
+        reply(src,key,if ok then "Saved to the wardrobe database." else "The database did not confirm this save. Host review is required.",ok,requestId)
+    end)
+end)
+net.on("wardrobe:delete",function(src,name,requestId)
+    local p,key=available(src,requestId);if not p then return end
+    if not label(name) then return reply(src,key,"That saved-slot name is invalid.",false,requestId) end
+    local list=table.clone(p.looks)
+    local found=false
+    for i,entry in list do if entry.name==name then table.remove(list,i);found=true;break end end
+    if not found then return reply(src,key,"That slot is already absent. The list has been refreshed.",false,requestId) end
+    commit(key,list,p.equipped,function(ok)
+        print("wardrobe: database deletion "..(if ok then "committed" else "failed").." for player #"..src)
+        reply(src,key,if ok then "Saved slot deleted. Your current appearance is unchanged." else "Deletion could not be confirmed. Host review is required.",ok,requestId)
+    end)
+end)
+net.on("wardrobe:wear",function(src,name)
+    local p,key=available(src);if not p or not label(name) then return end
+    for _,entry in p.looks do if entry.name==name then net.emit(src,"wardrobe:wear",entry);return end end
+    reply(src,key,"That saved look is unavailable.",false)
+end)
+net.on("wardrobe:hello",function(src)
+    local key=owner(src)
+    if key then
+        restoreWaiting[src]=true;load(src)
+        local seen=lastSaveLook[src]
+        if seen and seen.key==key then restore(src,seen.look) end
+    end
+end)
+net.on("wardrobe:equipped",function(src,look)
+    local key=owner(src);local who=player(src);local p=load(src)
+    if not key or not who or who.zone~=0 or not p or not p.loaded or p.blocked or not look_ok(look) then return end
+    local value=if look.outfit then copylook(look) else false
+    restoreWaiting[src]=nil;deferredRestore[src]=nil
+    if p.busy then p.deferredEquipped={value=value} else commit(key,p.looks,value,nil) end
+end)
+net.on("save:look",function(src,look)
+    local key=owner(src)
+    if key and type(look)=="table" then
+        lastSaveLook[src]={key=key,look={ped=look.ped,preset=look.preset}}
+        restore(src,look)
+    end
+end)
+on("player_joined",function(p) load(p.id) end)
+on("player_left",function(p) restoreWaiting[p.id]=nil;deferredRestore[p.id]=nil;lastSaveLook[p.id]=nil end)
+register_command("wardrobestorage",function(src)
+    if src~=0 then return end
+    db.scalar("SELECT COUNT(*) FROM wardrobe_profiles",function(count,err)
+        print("wardrobe: database profiles="..tostring(count).." error="..tostring(err))
+    end)
+end,{help="Server console wardrobe database check"})
+db.transaction({"CREATE TABLE IF NOT EXISTS wardrobe_profiles(owner TEXT PRIMARY KEY,payload TEXT NOT NULL)"},function(ok,err)
+    ready=ok==true and not err
+    if not ready then return print("wardrobe: database initialization failed: "..tostring(err)) end
+    print("wardrobe: private SQLite storage ready")
+    for _,who in players() do load(who.id) end
+end)

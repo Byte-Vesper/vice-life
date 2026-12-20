@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-labelledby="title desc">
+  <title id="title">Vice Life</title>
+  <desc id="desc">Co-op for a small crew. A peach-coloured sun sets behind the waterfront and palms.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#251843"/><stop offset=".48" stop-color="#ae4a79"/><stop offset=".78" stop-color="#fa8a70"/><stop offset="1" stop-color="#fcc386"/></linearGradient>
+    <linearGradient id="water" x2="0" y2="1"><stop stop-color="#713965"/><stop offset=".45" stop-color="#302550"/><stop offset="1" stop-color="#10192e"/></linearGradient>
+    <linearGradient id="shade"><stop stop-color="#11152c"/><stop offset=".34" stop-color="#17162f" stop-opacity=".98"/><stop offset=".63" stop-color="#271538" stop-opacity=".15"/><stop offset="1" stop-color="#391236" stop-opacity="0"/></linearGradient>
+    <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff3b5"/><stop offset="1" stop-color="#ff8d6b"/></linearGradient>
+    <pattern id="lit" width="12" height="11" patternUnits="userSpaceOnUse"><path d="M2 1h4v3H2z" fill="#ffb38b" opacity=".52"/></pattern>
+    <path id="leaf" d="M0 0Q37 -50 103 -31L89 -29 98 -22 80 -26 84 -19 69 -23 72 -16 60 -20 61 -11 49 -15 49 -9 39 -11 39 -5 27 -7 25 -1 16 -5Z"/>
+    <g id="palm" fill="#10152a">
+      <path d="M-55 291Q-11 180 -4 -2L4 0Q0 175 -28 291Z"/>
+      <use href="#leaf"/><use href="#leaf" transform="rotate(37) scale(.95)"/><use href="#leaf" transform="rotate(76) scale(.74)"/><use href="#leaf" transform="rotate(-33) scale(.8)"/>
+      <use href="#leaf" transform="scale(-1 1) rotate(4)"/><use href="#leaf" transform="scale(-1 1) rotate(41) scale(1.1)"/><use href="#leaf" transform="scale(-1 1) rotate(80) scale(.75)"/><use href="#leaf" transform="scale(-1 1) rotate(-44) scale(.76)"/>
+    </g>
+  </defs>
+  <rect width="1200" height="320" fill="url(#sky)"/>
+  <circle cx="886" cy="159" r="105" fill="url(#sun)"/>
+  <path d="M714 125h131l-45 3h-94zm167 19h141l26 3H906zm-131 16h242v3H750zm10 15h247v4H760zm0 16h255v6H760z" fill="#ed806e" opacity=".74"/>
+  <path fill="#98456a" d="M486 239v-73h62v16h19v-39h26v35h25v-70h48v60h34v27h48v-69h40v60h18v-20h29v38h80v-21h30v-31h29v32h17v-74h38v47h45v-25h54v107z"/>
+  <path fill="#462850" d="M498 241V131h53V82h31V69h8v13h14v101h29v-35h31v-28h12V74h6V58h3v16h11v46h8v79h21v-52h28v55h53v-20h30v18h12v34h75v-21h23v-44h28v9h11v-46h33v-37h9V82h2v13h19v98h28v-46h18v-39h38v64h44v69z"/>
+  <path fill="url(#lit)" d="M559 92h34v117h-34zm112 39h28v69h-28zm60 24h14v51h-14zm260 -14h22v71h-22zm33 -38h15v98h-15zm80 21h14v76h-14z"/>
+  <path fill="#201b39" d="M430 236v-39h123v-44h22v33h77v-18h20v21h15v25h27v-17h64v15h23v-6h10v18h26v-8h50v15h44v-8h20v-21h39v14h12v-60h32v61h53v-23h113v52H430z"/>
+  <path d="M535 228h655" stroke="#ffb684" stroke-width="2" stroke-dasharray="4 8 2 4 1 3"/>
+  <path d="M0 236h1200v84H0z" fill="url(#water)"/>
+  <path fill="#fc8e79" d="M815 238h134l-39 3H799zm36 7h94l-34 3h-87zm32 6h65l-24 2h-56zm-60 6h89l-22 3h-79zm36 8h69l-9 2h-78zm31 6h51l-22 3h-43zm-38 10h77l-25 2h-73zm32 13h35l-9 2h-48z" opacity=".73"/>
+  <path d="M615 250h93m35 3h54m153 -8h148m-276 32h-79m216 -11h39m-331 25h108m218 -8h68" stroke="#c97394" stroke-width="2" opacity=".5"/>
+  <path fill="#11152c" d="M1174 235l26 2v83H906l74-19 47-9 59-25z"/>
+  <use href="#palm" transform="translate(1145 58) scale(1.05)"/>
+  <use href="#palm" transform="translate(1069 141) scale(.56)"/>
+  <rect width="1200" height="320" fill="url(#shade)"/>
+  <g font-family="Arial,Helvetica,sans-serif" font-weight="700">
+    <path d="M66 70h45" stroke="#6ce0c7" stroke-width="4"/>
+    <text x="130" y="77" font-size="19" letter-spacing="4" fill="#80e6d2">FASTERMP  /  CO-OP</text>
+    <text x="60" y="202" font-weight="900" font-size="116" letter-spacing="-5" fill="#fff8e7">VICE <tspan fill="#ff967f">LIFE</tspan></text>
+    <text x="68" y="257" font-size="26" font-weight="400" fill="#f1d9e2">A city to share with a few good friends.</text>
+  </g>
+</svg>

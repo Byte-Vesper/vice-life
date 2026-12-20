@@ -1,0 +1,43 @@
+commands.wardrobe();assert(focus)
+request("preview",{model="made-up"});assert(not reply.ok and #placed==0)
+assert(request("preview",{model="0123456789abcdef"}).ok and #placed==1)
+assert(changes==0,"Preview never alters own character")
+assert(not request("apply").ok,"Cannot apply a loading mannequin")
+request("cancel");assert(#placed==0 and changes==0,"Cancel preserves own character")
+clock+=3;request("preview",{model="0123456789abcdef"});readyPreset=true;tick()
+assert(messages[#messages].ready==true)
+assert(request("apply").ok and changes==0,"Authorization precedes all mutations")
+local auth=outgoing[#outgoing][2]
+handlers["wardrobe:authorized"]({id=auth.id,ok=true})
+assert(changes==1 and #placed==0)
+assert(not request("apply").ok and changes==1,"Double apply blocked")
+assert(not request("save",{name="Too early"}).ok,"Save waits for readback")
+clock+=3;tick();assert(messages[#messages].type=="look-applied")
+request("save",{name="Everyday"});assert(outgoing[#outgoing][1]=="wardrobe:save" and outgoing[#outgoing][3].preset=="1234abcd")
+request("close");assert(not focus and #placed==0)
+local count=#outgoing;assert(not request("save",{name="Closed"}).ok and #outgoing==count)
+commands.wardrobe();handlers.resource_stopped();assert(not focus and #placed==0)
+commands.wardrobe();request("base");local baseAuth=outgoing[#outgoing][2];request("close");handlers["wardrobe:authorized"]({id=baseAuth.id,ok=true});assert(changes==1,"Closing before authorization prevents late changes")
+print("PASS: preview whitelist, mannequin-only changes, loading, cancel, apply readback, duplicate clicks, save after readback, close and cleanup")
+BODY_HINTS["0123456789abcdef"]=2
+local clothes={}
+for _,category in {"Tops","Trousers","Shoes"} do
+    for id,piece in GARMENTS do if piece.category==category and piece.gender==2 then table.insert(clothes,id);break end end
+end
+commands.wardrobe();request("clothing");assert(reply.ok)
+clock+=3;request("outfit-preview",{items=clothes});tick();assert(reply.ok and messages[#messages].clothing==true)
+assert(outfitChanges==0,"Clothing previews only dress a mannequin")
+assert(not request("apply",{checked=false}).ok,"Visual confirmation required")
+request("cancel");assert(outfitChanges==0,"Clothing cancel leaves player unchanged")
+clock+=3;request("outfit-preview",{items=clothes});tick();assert(request("apply",{checked=true}).ok)
+auth=outgoing[#outgoing][2];handlers["wardrobe:authorized"]({id=auth.id,ok=true});clock+=3;tick();tick()
+assert(outfitChanges==1 and outfitCount==3,"Apply asks for a three-piece outfit")
+request("save",{name="Workshop"});assert(#outgoing[#outgoing][3].outfit.items==3,"Saved look retains script-applied items")
+assert(outgoing[#outgoing][3].preset=="1234abcd","Save retains the known base preset when clothing changes the native preset")
+preset=nil;request("save",{name="Unreadable native preset"});assert(reply.ok and outgoing[#outgoing][3].preset=="1234abcd" and #outgoing[#outgoing][3].outfit.items==3,"Save works when the post-clothing native preset is unreadable")
+preset="baddcafe";request("save",{name="Late preset change"});assert(reply.ok and outgoing[#outgoing][3].preset=="1234abcd" and #outgoing[#outgoing][3].outfit.items==3,"Completed outfit survives a delayed native preset-key change")
+request("close");local before=outfitChanges
+handlers["wardrobe:restore"]({model=model,preset="1234abcd",outfit={items=clothes}})
+auth=outgoing[#outgoing][2];handlers["wardrobe:authorized"]({id=auth.id,ok=true});clock+=3;tick();tick()
+assert(outfitChanges==before+1,"Matching equipped outfit can restore after save readiness")
+print("PASS: garment preview/cancel, visual confirmation, three-piece application, saved outfit items, background restoration")

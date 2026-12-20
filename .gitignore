@@ -1,0 +1,14 @@
+/dist/
+**/store.json
+**/data/
+**/*.db*
+**/*.sqlite*
+*.zip
+*.log
+.env*
+*.dmp
+*.tar.gz
+node_modules/
+server.toml
+.DS_Store
+Thumbs.db

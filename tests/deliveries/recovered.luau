@@ -1,0 +1,6 @@
+cmd(1,"claim")
+assert(#payments==0)
+pair()
+cmd(1,"start")
+assert(marks[1]==nil and string.find(messages[1].text,"host review"))
+print("PASS: uncertain recovered receipts require review with no auto payment or new job")

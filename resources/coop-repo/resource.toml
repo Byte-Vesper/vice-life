@@ -1,4 +1,4 @@
-description = "Suncoast Recovery Services • Two of a Kind • simulated fees"
+description = "Vice Life • Suncoast Recovery • Two of a Kind • simulated fees"
 version = "0.3.0"
 server_scripts = ["case.luau", "server.luau", "field.luau", "shift.luau", "field-server.luau"]
 client_scripts = ["client.luau"]

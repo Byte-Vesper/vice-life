@@ -1,0 +1,4 @@
+Vice Life job locations, 17 December 2026. Selected and renamed 40 stops, placeholder display height 5 m.
+Map data by GTA6Help https://gta6help.com/map/data/ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Locations by GTAVIMap by jeanropke https://jeanropke.github.io/GTAVIMap/
+Sources https://github.com/clientswebynite-blip/gta6-leonida-data (bus-stops and gas-stations)
