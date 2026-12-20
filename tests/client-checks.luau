@@ -1,0 +1,33 @@
+events.resource_started()
+assert(page.title=="Suncoast Recovery" and posted[1][2]=="view")
+events.menu_select("paper")
+assert(page.title=="Suncoast paper rehearsal" and #page.rows==15)
+events.menu_select("ready");assert(executed[#executed]=="suncoast review","No approval before terms arrive")
+handlers["suncoast:state"]({id=7,revision=3});events.menu_select("ready");assert(executed[#executed]=="suncoast ready 7 3")
+handlers["suncoast:state"]({id=8,revision=1});events.menu_select("ready");assert(executed[#executed]=="suncoast ready 8 1","Approval follows the current order")
+local count=#executed;events.menu_select("new; execute anything");assert(#executed==count,"Unknown UI actions are ignored")
+handlers["suncoast:field"]({target={x=0,y=0,z=0},bay={x=30,y=0,z=0}})
+assert(marks["suncoast-target"].x==0 and marks["suncoast-bay"].x==30)
+handlers["suncoast:field"](nil);assert(next(marks)==nil and cleared["suncoast-target"] and cleared["suncoast-bay"])
+assert(#executed==count,"Field markers do not trigger actions or manipulate vehicles")
+print("PASS: F3 order-bound approval, unknown action refusal, isolated field markers and marker cleanup")
+events.menu_select("back")
+local display=handlers["suncoast:board"]
+local stamp="123-1-3-survey"
+display({phase="survey",number=1,revision=3,role="spotter",stamp=stamp,target={x=5,y=0,z=0},bay={x=30,y=0,z=0},actions={{id="ready",label="Approve terms"}}})
+assert(#blips==2 and marks["recovery-target"].x==5 and not focused)
+events.menu_select("job_ready");assert(posted[#posted][2]=="ready" and posted[#posted][3]==stamp)
+commands.recovery(0,{});assert(focused and browser[#browser].type=="open")
+local result
+local function cb(r) result=r.ok end
+callbacks.act({id="release",stamp=stamp},cb);assert(result==false)
+callbacks.act({id="ready",stamp="old"},cb);assert(result==false)
+callbacks.act({id="ready",stamp=stamp},cb);assert(result and posted[#posted][3]==stamp)
+callbacks.act({id="gps"},cb);assert(result and gpsReleased==nil)
+callbacks.close({},cb);assert(not focused and browser[#browser].type=="close")
+display({phase="review",stamp="review",actions={},objective="Pause"})
+assert(not focused and not blips and next(marks)==nil and gpsReleased==17 and browser[#browser].data.phase=="review")
+local countBefore=#posted
+events.menu_select("job_ready");assert(#posted==countBefore)
+events.resource_stopping()
+print("PASS: F3 and NUI dispatch, stale or forged actions rejected, opt-in GPS, marker cleanup, no forced focus on invitation or review")

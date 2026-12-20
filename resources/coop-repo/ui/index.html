@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suncoast Recovery Services</title>
+<link rel="stylesheet" href="board.css">
+<script defer src="board.js"></script>
+</head>
+<body>
+<aside id="hud" hidden aria-live="polite"></aside>
+<main id="board" hidden>
+  <header>
+    <svg class="seal" viewBox="0 0 68 52" aria-hidden="true">
+      <path fill="#ff995e" d="M3 32a31 31 0 0 1 62 0z"/>
+      <path d="M0 23h68M0 29h68" stroke="#102c30" stroke-width="3"/>
+      <path d="M1 38h46l-9 4H1zm53 0h13v4H45zM8 46h21l-10 4H8zm31 0h20l-6 4H29z" fill="#80ddc3"/>
+    </svg>
+    <div class="brand"><b>SUNCOAST</b><small>RECOVERY SERVICES</small></div>
+    <button type="button" id="exit" aria-label="Close board" title="Close board (Esc)">&#215;</button>
+  </header>
+  <section id="scroll">
+    <div class="ticket" id="ticket">
+      <div class="stamp"><span>ORDER 001</span><span>ROOKIE &nbsp; / &nbsp; 1–2 CREW</span></div>
+      <h1>Two of a Kind</h1><div id="vehicle">Vapid Dominator</div>
+      <svg class="art" viewBox="0 0 230 112" aria-hidden="true">
+        <defs><clipPath id="disc"><circle cx="147" cy="59" r="54"/></clipPath></defs>
+        <g clip-path="url(#disc)"><path fill="#f99153" d="M75 0h145v115H75z"/><path stroke="#ffe0a1" d="M70 39h150m-150 8h150m-150 10h150m-150 11h150m-150 14h150" stroke-width="4"/></g>
+        <path fill="#468984" d="M36 86V71h18V54h9v14h13V45h8v-6h3v6h4v26h24V48h8v16h10V36h12v21h7V24h12v47h8V50h9v10h21v9h8v17z"/>
+        <path fill="#12363a" d="M196 81q3-24-3-50-6 8-18 10 3-7 13-12-9 1-21-2 7-6 20-3-7-6-12-14 12 1 18 12 1-10 12-16l-7 16q9-9 22-4l-19 9q13-1 19 13-12-7-22-9 8 22 7 50z"/>
+        <path d="M2 101h222" stroke="#153439" stroke-width="3"/>
+        <path fill="#13373c" d="m19 85 5-9 37-7 30-19 42-1 38 19 36 5 8 8v13l-10 3H17z"/>
+        <path d="m24 82 36-9 112-1 33 5 5 7H24z" fill="#3baaa6"/>
+        <path d="m71 68 22-14h15l-3 14zm40 0 3-14h17l29 14z" fill="#fcdb9f"/>
+        <path d="M84 89h73m-132-4h15m155-3h13" stroke="#f8ead6" stroke-width="3"/>
+        <g fill="#102c30" stroke="#f8ead6" stroke-width="3"><circle cx="57" cy="91" r="14"/><circle cx="179" cy="91" r="14"/></g>
+        <g fill="#85c1b5"><circle cx="57" cy="91" r="6"/><circle cx="179" cy="91" r="6"/></g>
+      </svg>
+    </div>
+    <div id="details" aria-live="polite"></div>
+    <div id="notice" role="status" hidden></div>
+    <div id="controls"></div>
+  </section>
+  <footer><button id="refresh" type="button">Refresh</button><span>SIMULATED FEES</span><span>ESC &nbsp; Close</span></footer>
+</main>
+</body>
+</html>
