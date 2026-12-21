@@ -29,6 +29,13 @@ assert.equal(nodes.models.children.length,60,'Full catalog is paged for renderin
 nodes.search.value=context.window.WARDROBE_MODELS.at(-1).name;nodes.search.oninput();assert(nodes.models.children.length>0,'Last catalog entry is searchable');
 console.log('PASS: complete 1172-model catalog loads as an asset without a NUI catalog message');
 vm.runInNewContext(fs.readFileSync('resources/friends-wardrobe/ui/garments.js','utf8'),context);
+const beforeShop=requests.length;
+send({type:'look-open',section:'fitting'});
+send({type:'look-clothing',gender:2,fitting:true});
+assert(!nodes.clothing.hidden && nodes.profile.hidden && nodes.collection.value==='shop');
+assert.equal(nodes['garment-controls'].children.length,3);
+assert.equal(requests.length,beforeShop,'shop visit alone must not change appearance or send a purchase');
+nodes.collection.value='free';
 send({type:'look-clothing',gender:2,name:'Test Female Model'});
 assert.equal(nodes['garment-controls'].children.length,3);
 nodes['preview-outfit'].click();await Promise.resolve();assert.equal(requests.at(-1).action,'outfit-preview');assert.equal(requests.at(-1).data.items.length,3);

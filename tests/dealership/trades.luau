@@ -76,6 +76,24 @@ local function fixture()
     return setmetatable(e,{__index=getfenv()})
 end
 local function start(e) loadServer(e);e.flush();return e end
+-- Exercise the real per-player throttle with consecutive menu selections.
+do
+    local e=start(fixture())
+    local q=e.quote(1,"buy","newcar")
+    assert(q.quote.seconds==30)
+    local nextOffer={action="sell",name="oldcar",request=18,session=1}
+    local seen=#e.sent
+    e.handlers["dealership:quote"](1,nextOffer)
+    assert(#e.sent==seen,"Rapid quote gets no server reply")
+    e.clock+=0.65
+    e.handlers["dealership:quote"](1,nextOffer)
+    local sale=e.last("quote",1)
+    assert(sale.request==18 and sale.quote.name=="oldcar" and sale.quote.id~=q.quote.id)
+    e.clock+=sale.quote.seconds
+    e.handlers["dealership:confirm"](1,{quote=sale.quote.id})
+    assert(e.requested==0 and e.submitted==0 and e.wallet.first==5000)
+    print("PASS: showroom throttle reproduced, delayed replacement accepted, exact deadline blocks trade")
+end
 local function noTicket(x)
     if type(x)=="table" then for k,v in x do assert(k~="ticket" and k~="owner");noTicket(v) end
     elseif type(x)=="string" then assert(not string.find(x,"private-ticket",1,true),"Tickets leaked to the client") end

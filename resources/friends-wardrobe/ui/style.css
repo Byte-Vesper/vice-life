@@ -47,6 +47,12 @@ footer strong{font-size:.94rem;display:block;max-height:5.35rem;overflow:auto}
 #basket{display:block;color:var(--light);font-size:.91rem;margin-bottom:.24rem;overflow-wrap:anywhere}
 #price{width:100%}#total{color:var(--sea);font-weight:700}
 #fitting{max-height:47vh;overflow:auto}
+@media(max-height:620px){
+ #panel:has(#clothing:not([hidden])) .ticket{display:none}
+ #clothing .garment-row{padding:.26rem 0;row-gap:.22rem}
+ #clothing select{min-height:2rem;padding:.34rem .5rem}
+ #clothing #preview-outfit{margin-top:.25rem}
+}
 
 @media(max-height:800px){
  .identity-card{padding:.55rem .8rem}.identity-card strong{font-size:1.25rem}

@@ -142,12 +142,56 @@ net.on("coop:yard",function(pt)
     end
 end)
 net.on("coop:recovery",function() closeDesk();execute("recovery") end)
--- Best-effort gesture. Missing clips or player movement never block the job.
-local dict,clip="mp_common","givetake1_a"
-net.on("coop:gesture",function()
-    if anim and anim.play then pcall(anim.play,dict,clip,{mode="once",duration=950,cancel_on_move=true}) end
+-- Only the runner receives these cues. GTA VI scenarios use the whole body,
+-- so never loop a carry animation while the player is walking with the kit.
+-- FasterMP p11.202 /anime lists an unnamed squat and Stand Inspect.
+local motions={pick="14EF9BBA",load="A1784D18",unload="A1784D18",give="A1784D18"}
+local motion
+local function finishMotion(reason)
+    local m=motion
+    if not m then return end
+    motion=nil
+    -- scenario(nil) is scoped to this resource. Never clear the ped's tasks.
+    pcall(anim.scenario,nil)
+    if not m.played then print("coop: parts "..m.action.." "..m.hash.." unconfirmed ("..reason..")") end
+end
+local function stationary()
+    local id=PlayerPedId()
+    return id~=0 and not IsPedInAnyVehicle(id,false) and not IsPedDeadOrDying(id,true)
+        and not IsPedRagdoll(id) and GetEntitySpeed(id)<0.75
+end
+local function canPose()
+    local ok,ready=pcall(stationary)
+    return ok and ready and not obscured()
+end
+net.on("coop:gesture",function(msg)
+    local hash=type(msg)=="table" and motions[msg.action]
+    if not hash or not anim or not anim.scenario or not anim.scenario_is or not set_timeout then return end
+    finishMotion("next action")
+    if not canPose() then return end
+    local ms=if msg.hold then 1750 elseif msg.action=="pick" then 1250 else 900
+    local m={hash=hash,action=msg.action,hold=msg.hold,deadline=time()+ms/1000}
+    -- Arm cleanup before asking for a task. A late timer cannot stop another motion.
+    if not pcall(set_timeout,ms,function() if motion==m then finishMotion("deadline") end end) then return end
+    if type(msg.heading)=="number" and msg.heading>=0 and msg.heading<360 and ped and ped.face then
+        pcall(ped.face,msg.heading)
+    end
+    local ok,started=pcall(anim.scenario,hash,{enter=true})
+    if ok and started then motion=m else print("coop: parts "..msg.action.." scenario unavailable") end
+end)
+on("tick",function()
+    local m=motion
+    if not m then return end
+    if time()>=m.deadline or not canPose() then return finishMotion("left pose") end
+    local ok,state=pcall(anim.scenario_is,m.hash)
+    if not ok or (state~="asked" and state~="playing") then return finishMotion("ended") end
+    if state=="playing" and not m.played then
+        m.played=true
+        print("coop: parts "..m.action.." "..m.hash.." playing")
+    end
 end)
 net.on("coop:route",function(point)
+    if motion and (point or motion.action~="give") then finishMotion("route changed") end
     trunk(nil)
     stop=point;street=roadName(point)
     frame=nil;phaseKey=nil;displayed=false;showUntil=time()+7
@@ -166,6 +210,9 @@ net.on("coop:progress",function(data)
     if not stop or type(data)~="table" then return end
     local key=tostring(data.phase or data.stage)..tostring(data.recover)
     if key~=phaseKey then phaseKey=key;showUntil=time()+7 end
+    if motion and (data.recover or (motion.hold and (data.atRear==nil or data.phase~=motion.action))) then
+        finishMotion("hold cancelled")
+    end
     frame=data
     trunk(if data.field and data.role=="Driver" and (data.phase=="load" or data.phase=="unload")
         and data.atRear~=nil and not data.recover then data.trunk else nil)
@@ -224,7 +271,7 @@ local function cleanup()
     app.close();trunk(nil)
     stop=nil;base=nil;frame=nil;street=nil;phaseKey=nil
     setTag("rear",nil);clearPin();draw();closeDesk()
-    if anim and anim.stop then pcall(anim.stop,1,dict,clip) end
+    finishMotion("resource stopping")
 end
 on("resource_stopping",cleanup)
 

@@ -13,7 +13,7 @@ local msg=sent[2].data
 local s={session=msg.session,seq=msg.seq,free=true,wallet=590,stamp=1,ready=true,
     receipt={job=8,amount=256,parts=2,state="submitted"},people={{name="A~d\nam",id=7}}}
 local sheet=remote["coop:mobileSheet"]
-sheet(s);assert(rows[2]=="Online wallet  $590" and rows[3]=="Last run #8  /  $256" and rows[6]=="Invite A d am #7")
+sheet(s);assert(rows[2]=="Wallet check  /  $590" and rows[3]=="Last run #8  /  $256" and rows[6]=="Invite A d am #7")
 poll("select",5,true,nil,0.1);assert(#sent==2)
 poll("select",5,true);poll("select",5,true)
 assert(#sent==3 and sent[3].data.action=="invite_7" and sent[3].data.stamp==1)

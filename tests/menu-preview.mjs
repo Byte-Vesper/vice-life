@@ -3,7 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 const samples={
   bag:'coop-deliveries',enroute:'coop-deliveries',ellis:'coop-deliveries',
-  start:'coop-repo',transfer:'coop-repo',placement:'coop-repo',drive:'coop-repo',handoff:'coop-repo',loading:'coop-deliveries',drop:'coop-deliveries',
+  start:'coop-repo',transfer:'coop-repo',pump:'coop-repo',inspection:'coop-repo',placement:'coop-repo',drive:'coop-repo',handoff:'coop-repo',loading:'coop-deliveries',drop:'coop-deliveries',
   showroom:'dealership',garage:'dealership',trade:'dealership',characters:'friends-wardrobe',clothing:'friends-wardrobe',saved:'friends-wardrobe',
   crew:'coop-deliveries',invite:'coop-deliveries',ready:'coop-deliveries',route:'coop-deliveries',receipt:'coop-deliveries'
 };
@@ -33,14 +33,14 @@ function load(stage,catalog,looks){
     if(url.endsWith('/clothing'))send('look-clothing',{name:'Community preset',gender:2});
     return {ok:true,json:async()=>({ok:true})};
   };
-  if(['start','transfer','placement','drive','handoff'].includes(stage)){
+  if(['start','transfer','placement','drive','handoff','pump','inspection'].includes(stage)){
     const act=(id,label,style)=>({id,label,style});
-    const place=stage==='placement',trip=stage==='drive'||stage==='handoff';
+    const place=stage==='placement',trip=['drive','handoff','pump','inspection'].includes(stage);
     const actions=[act('sunday','Sundays Off'),act('yard','Southside'),act('locker','Crew locker'),act('pair_2_1',stage==='start'?'Invite Riley':'Mark pickup + invite Riley','primary'),act('solo',stage==='start'?'Take call solo':'Mark pickup · Solo')];
     const state={phase:'board',order:1,stamp:'preview',admin:true,badge:{rank:'Rookie',points:250,next:500},award:125,actions,objective:'Stand where you want the car, facing the road. Leave 8 m clear around you.'};
     if(stage==='start')actions.push(act('drive','Drive a transfer','primary'),act('other','View 002 · The Lunch Box'));
     else{
-      actions.push(act('story','Back to story calls'));
+      actions.push(act('story','Back to story calls'),act('fuel','Add a fuel stop'));
       state.transfer={name:'West Vice-Dale 247',metres:2430};
     }
     if(place||trip){
@@ -48,6 +48,15 @@ function load(stage,catalog,looks){
       Object.assign(state,{role:'driver',lead:true,distance:12,phase:'survey',target:{},actions:[act('place','Place Dominator','primary'),act('cancel','Cancel transfer','danger')],objective:'Step 8–100 m from red. Check the space is clear, then place the car.'});
     }
     if(trip)Object.assign(state,{phase:'returning',elapsed:65,distance:1240,object:42,objective:'Drive to the pin. Park within 25 m.'});
+    if(trip)state.vehicle={tank:25,plate:'SC042 27',seen:true,before:97};
+    if(stage==='pump'){
+      state.transfer.service={name:'Southside Xero',first:1600,remaining:1200};
+      Object.assign(state,{fuelStop:true,distance:9,bay:state.transfer.service,actions:[act('refuel','Fill tank · Included','primary')],objective:'Tap the horn to fill up. Company fuel is included.'});
+    }
+    if(stage==='inspection'){
+      const receipt={transfer:state.transfer.name,id:42,order:1,base:1250,rush:150,total:1400,seconds:193,shares:state.members.map(m=>({...m,amount:700})),vehicle:{...state.vehicle,after:93,windows:1,doors:0,station:'Southside Xero'}};
+      send('open',{data:{phase:'complete',order:1,stamp:'signed',receipt,actions:[act('drive','Next transfer','primary'),act('locker','Crew locker')]}});return;
+    }
     if(stage==='handoff')Object.assign(state,{phase:'returned',distance:8,hold:2,duration:3,objective:'Park, get out and stand within 20 m of the Dominator.'});
     send(trip?'state':'open',{data:state});return;
   }

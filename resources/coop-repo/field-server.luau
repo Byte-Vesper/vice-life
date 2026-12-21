@@ -1,6 +1,6 @@
 local function chat(id,line) net.emit(id,"chat:add",{kind="system",text="Suncoast • "..line}) end
 local field=SuncoastField.new({
-    players=players,player=player,admin=is_admin,object=object,objects=objects,spawn=spawn_car,remove=remove_object,now=os.clock,
+    players=players,player=player,admin=is_admin,object=object,objects=objects,spawn=spawn_car,fill=car_set_fuel,remove=remove_object,now=os.clock,
     say=function(id,text) net.emit(id,"chat:add",{kind="system",text="Suncoast field lab: "..text}) end,
 })
 local watching,lastAction={},{}
@@ -32,12 +32,19 @@ local function jobActive()
     local r=field.run
     return r and r.job and r.job.phase~="complete" and r.job.phase~="cancelled"
 end
+-- Expose only whether a person is on an active call. No vehicle, position or crew keys.
+if provide then
+    provide("suncoast_active",function(id)
+        local p=player(id)
+        return p~=nil and jobActive() and field.member(p.key)~=nil or false
+    end)
+end
 register_command("suncoastfield",function(src,args)
     if src<=0 then
         print(shift.owners.status())
-        if shift.sunday.busy() then return print("Suncoast 0.11 • Sunday counter busy • no car assigned") end
+        if shift.sunday.busy() then return print("Suncoast 0.13 • Sunday counter busy • no car assigned") end
         local r=field.run
-        return print("Suncoast 0.11 • "..(if r then "stage "..r.stage.." • object "..tostring(r.object or "none") else "idle, no assigned car").." • simulated fees")
+        return print("Suncoast 0.13 • "..(if r then "stage "..r.stage.." • object "..tostring(r.object or "none") else "idle, no assigned car").." • simulated fees")
     end
     if shift.sunday.busy() then return chat(src,"Use /recovery to finish or leave the Sunday counter first.") end
     if jobActive() then return chat(src,"The recovery board controls this run. Open /recovery. Field commands are paused.") end
@@ -46,6 +53,14 @@ register_command("suncoastfield",function(src,args)
     if ok and string.lower(args[1] or "")~="check" then marks() end
 end,{help="Separate one-car field lab. Use /recovery for dispatch.",usage="/suncoastfield <action>"})
 
+if net.limit then net.limit("suncoast:service",4,2000) end
+net.on("suncoast:service",function(id,token,obj,result)
+    if type(token)=="string" and #token<=40 and type(result)=="string" and #result<=20
+        and shift.serviceResult(player(id),token,obj,result) then shift.publish() end
+end)
+net.on("suncoast:reading",function(id,serial,obj,slot,body,parts,plate)
+    if field.reading(player(id),serial,obj,slot,body,parts,plate) then shift.publish() end
+end)
 net.on("suncoast:request",function(id,verb,token)
     local p=player(id)
     if not p or not p.key or type(verb)~="string" or #verb>48 then return end
@@ -155,7 +170,7 @@ SELECT anchor, after_desk AS boundary, after_trail AS track, after_valet AS gate
 ORDER BY anchor, boundary, track, gate, desk, id LIMIT 32]]
 local function readSlips(yard,desk,trail,valet,night)
     db.all(historySQL,{yard,desk,trail,valet,night},function(rows,problem)
-        if problem or type(rows)~="table" then return print("Suncoast 0.11 • Could not read slips. Dispatch paused.") end
+        if problem or type(rows)~="table" then return print("Suncoast 0.13 • Could not read slips. Dispatch paused.") end
         for _,row in rows do
             local parsed,rec=pcall(json.decode,row.payload)
             local inquiry,intercept,glove,key=row.desk==1,row.desk==2,row.desk==3,row.desk==4
@@ -164,7 +179,7 @@ local function readSlips(yard,desk,trail,valet,night)
                 or (glove and (row.anchor~=yard or row.boundary~=desk or row.track~=trail or row.id<=valet))
                 or (key and (row.anchor~=yard or row.boundary~=desk or row.track~=trail or row.gate~=valet or row.id<=night))
                 or (not inquiry and not intercept and not glove and not key and row.id<=yard) then
-                return print("Suncoast 0.11 • Slip data needs review. Dispatch paused.")
+                return print("Suncoast 0.13 • Slip data needs review. Dispatch paused.")
             end
             rec.seq=row.id
             if inquiry then desk=row.id;rec.id="D-"..row.id
@@ -172,12 +187,13 @@ local function readSlips(yard,desk,trail,valet,night)
             elseif glove then valet=row.id;rec.id="P-"..row.id
             elseif key then night=row.id;rec.id="K-"..row.id
             else yard=row.id;rec.id=row.id end
+            rec.vehicle=SuncoastField.report(rec.vehicle)
             shift.remember(rec)
         end
         if #rows==32 then return readSlips(yard,desk,trail,valet,night) end
         shift.ready=true;shift.publish()
         shift.sunday.load(shift.owners.load)
-        print("Suncoast 0.11 • Dispatch ready • Last return #"..yard.." • Last stand-down D-"..desk.." • Last Specialist S-"..trail.." • Last Professional P-"..valet.." • Last Elite K-"..night.." • simulated fees • no automatic spawns")
+        print("Suncoast 0.13 • Dispatch ready • Last return #"..yard.." • Last stand-down D-"..desk.." • Last Specialist S-"..trail.." • Last Professional P-"..valet.." • Last Elite K-"..night.." • simulated fees • no automatic spawns")
     end)
 end
 db.transaction({
@@ -188,6 +204,6 @@ db.transaction({
     "CREATE TABLE IF NOT EXISTS valet_slips(id INTEGER PRIMARY KEY AUTOINCREMENT,anchor INTEGER NOT NULL,after_desk INTEGER NOT NULL,after_trail INTEGER NOT NULL,payload TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS night_slips(id INTEGER PRIMARY KEY AUTOINCREMENT,anchor INTEGER NOT NULL,after_desk INTEGER NOT NULL,after_trail INTEGER NOT NULL,after_valet INTEGER NOT NULL,payload TEXT NOT NULL)"
 },function(ok,err)
-    if not ok or err then return print("Suncoast 0.11 • Slip storage unavailable. Dispatch paused.") end
+    if not ok or err then return print("Suncoast 0.13 • Slip storage unavailable. Dispatch paused.") end
     readSlips(0,0,0,0,0)
 end)

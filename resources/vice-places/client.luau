@@ -1,6 +1,7 @@
 local nearby,pin,zone,inspection,visitPending,savePending,selected
 local stopped,away=false,true
 local grant,guide,doorTarget,closetPending,closetGrant
+local browseTarget,matchRequest,sequence=nil,nil,0
 local function roomBusy() return StreetView and StreetView.muted() end
 local function ask(request) net.emit("places:ask",request) end
 local function notice(title,line)
@@ -38,7 +39,9 @@ net.on("places:route",function(s)
     if guide then guide.routed(s,routed) end
     local location=street(s)
     local message=if routed then (location or "GPS set") elseif marked then "Check your map" else "GPS unavailable"
-    if s.kind~="park" then
+    if s.kind=="curb" then
+        message..=" · Stop here and wait for your passenger"
+    elseif s.kind~="park" then
         message..=if s.kind=="home" then " · Private pin" elseif s.kind=="market" or s.kind=="cafe" then " · Takeout" elseif s.kind=="salon" then " · Use the barber chair" elseif s.staff then " · Staffed counter" elseif s.door then " · Shop entrance" else " · Park anywhere in the block"
     end
     notice(s.name,message)
@@ -48,7 +51,7 @@ net.on("places:endRoute",function(data)
     release()
     if data.changed then notice("Shop directions changed","Select the stop again in City Guide.") end
     if data.arrived and not roomBusy() then
-        notice(data.name,if data.kind=="market" or data.kind=="cafe" then "On foot · City Guide → Home & food" elseif data.kind=="salon" then "Go inside · Follow the chair prompt" elseif data.staff then "You’re here · Talk to the clerk" elseif data.door then "You’re here · Target the entrance" else "You’re here · City Guide → Visit this stop")
+        notice(data.name,if data.kind=="market" or data.kind=="cafe" then "On foot · Face a friend for coffee or use Home & food" elseif data.kind=="salon" then "Go inside · Follow the chair prompt" elseif data.staff then "You’re here · Talk to the clerk" elseif data.door then "You’re here · Target the entrance" else "You’re here · City Guide → Visit this stop")
     end
 end)
 local function clearStop()
@@ -72,7 +75,7 @@ end
 if StreetView then
     StreetView.changed=function(active)
         if active then
-            visitPending=nil;grant=nil;clearStop()
+            visitPending=nil;grant=nil;matchRequest=nil;clearStop()
         elseif not stopped then approach(nearby) end
     end
 end
@@ -158,12 +161,27 @@ local function busy()
     if IsNuiFocused and IsNuiFocused() then return true end
     return input and input.overlay_busy and input.overlay_busy()
 end
+net.on("places:model",function(data)
+    local r=matchRequest
+    if not r or data.seq~=r.seq or data.object~=r.object then return end
+    matchRequest=nil
+    if stopped or roomBusy() or not away or now()>r.expires or (IsNuiFocused and IsNuiFocused()) then return end
+    if type(data.name)~="string" or #data.name>80 or not data.name:match("^[%w][%w _%-]*$") then
+        return notice("Showroom","No listing found. Stand still by a shared car between jobs.")
+    end
+    grant={kind="dealer",query=data.name,expires=now()+1.5}
+end)
 on("phone_state",function(n)
     away=n==-1
+    if not away then matchRequest=nil end
     if n==13 or n==0 or n==4 then visitPending=nil;pickup=nil;closetPending=nil end
 end)
 local nextCheck=0
 on("tick",function()
+    if matchRequest and now()>matchRequest.expires then
+        matchRequest=nil
+        if not busy() and not roomBusy() then notice("Showroom","No catalog reply. Try again beside the car.") end
+    end
     if pickup and now()>pickup.expires then pickup=nil end
     if pickup and not pickup.sent and not busy() then
         pickup.sent=true;pickup.expires=now()+2
@@ -188,7 +206,8 @@ on("tick",function()
         elseif not busy() then
             local g=grant;grant=nil
             if selected and g.key and selected.key==g.key then release() end
-            if g.kind=="dealer" then execute("showroom") else execute("wardrobe") end
+            if g.kind=="dealer" then execute(if g.query then "showroom "..g.query else "showroom")
+            else execute("wardrobe fitting") end
         end
     end
     if not visitPending then return end
@@ -233,16 +252,29 @@ on("resource_started",function()
     if not target or not target.add then return end
     local ok,id=pcall(target.add,{kind="car",label="Check plate, body and fuel",distance=3})
     if ok and type(id)=="number" then inspection=id end
+    if StreetView then
+        local added,key=pcall(target.add,{kind="car",label="Find this model in the showroom",distance=3})
+        if added and type(key)=="number" then browseTarget=key end
+    end
 end)
 on("target_check",function(id,what)
     if StreetView and StreetView.owns(id) then return StreetView.allowed(id,what) end
-    if roomBusy() and (id==zone or id==inspection) then return false end
+    if roomBusy() and (id==zone or id==inspection or id==browseTarget or id==doorTarget or id==secondTarget) then return false end
+    if browseTarget and id==browseTarget then
+        return not matchRequest and not grant and away and what.kind=="car" and type(what.car)=="number"
+    end
     if inspection and id==inspection then return what.kind=="car" and type(what.car)=="number" end
     return true
 end)
 on("target_selected",function(id,what)
     if StreetView and StreetView.pick(id,what) then return end
-    if roomBusy() and (id==zone or id==inspection) then return end
+    if roomBusy() then return end
+    if browseTarget and id==browseTarget and what.kind=="car" and type(what.car)=="number" then
+        if not away or grant or matchRequest or (IsNuiFocused and IsNuiFocused()) then return end
+        sequence+=1
+        matchRequest={object=what.car,seq=sequence,expires=now()+3}
+        return ask({action="model",object=what.car,seq=sequence})
+    end
     if secondTarget and id==secondTarget and doorToken and what.kind=="zone" then
         local token=doorToken;doorToken=nil
         return ask({action="living",verb="doorstep",token=token})
@@ -254,7 +286,8 @@ end)
 local function cleanup()
     if stopped then return end
     stopped=true;guide.close()
-    pickup=nil;savePending=nil;visitPending=nil;grant=nil
+    pickup=nil;savePending=nil;visitPending=nil;grant=nil;matchRequest=nil
+    if browseTarget then pcall(target.remove,browseTarget);browseTarget=nil end
     if inspection then pcall(target.remove,inspection);inspection=nil end
     removeDoor();clearStop();release()
 end

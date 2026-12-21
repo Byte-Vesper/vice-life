@@ -6,6 +6,10 @@ The pictures below are local browser previews. Names, prices, balances and route
 
 ## Motors · /showroom
 
+**Alpha 21 · No-spend check.** Visit a dealer, scroll down and review an affordable vehicle you do not own. Wait for the timer to run out. Choose **Get fresh offer** and check the price and wallet preview. Press **Back to catalog**. The same listing should still be in view. Check **/money**. Do not press **Buy** or **Sell** for this test.
+
+![An updated sample offer with a changed price](review-revised.png) · [Expired offer](review-expired.png)
+
 Select **Within budget** and **Sort by price** together to see the cheapest options first. **Owned** tags mark cars already in your garage. The showroom also shows how much you are short on other cars. **My garage** shows what you could sell each car for.
 
 | Browse | Review the wallet change |

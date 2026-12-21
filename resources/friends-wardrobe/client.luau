@@ -64,13 +64,16 @@ local function open(section)
     if pending and pending.arrival and pending.phase=="authorizing" then pending=nil end
     active=true
     SetNuiFocus(true,true)
-    local ok=pcall(SendNUIMessage,{type="look-open",section=if section=="saved" then "saved" else nil})
+    local look=if section=="fitting" and not preview and not pending then current() else nil
+    local body=look and look.model and BODY_HINTS[look.model]
+    local ok=pcall(SendNUIMessage,{type="look-open",section=if section=="saved" then "saved" elseif body then "fitting" else nil})
     if not ok then active=false;SetNuiFocus(false,false);return note("The wardrobe page could not open. Input focus has been released.") end
+    if body then SendNUIMessage({type="look-clothing",gender=body,model=look.model,fitting=true}) end
     if preview then SendNUIMessage({type="look-preview",items=preview.outfit and preview.outfit.items or nil,ready=preview.preset~=nil,clothing=preview.outfit~=nil,message="Existing mannequin preview. Apply it or cancel."}) end
     net.emit("wardrobe:list")
 end
 register_command("closet",function() open("saved") end,{help="Wear a personal saved look",usage="/closet"})
-register_command("wardrobe",open,{help="Character mannequin previews and saved looks",usage="/wardrobe"})
+register_command("wardrobe",function(_,args) open(if args and args[1]=="fitting" then "fitting" else nil) end,{help="Character mannequin previews and saved looks",usage="/wardrobe"})
 RegisterNUICallback("person",function(data,cb)
     if not active or pending or type(data)~="table" then return cb({ok=false}) end
     if data.mode=="keep" then

@@ -44,13 +44,19 @@ for(const name of modules){
     if(file.endsWith('.js'))run(process.execPath,['--check',p],true);
     if(!file.endsWith('.luau'))continue;
     const code=get(file);
+    if(name==="vice-places"){
+      assert(!/net\.emit\([^)]*["']sixm:robbery|wanted\.(clear|set)\s*\(/.test(code),'No shop or wanted mutations');
+      if(file.startsWith("getaway"))assert(!/\b(wallet|db|call|charge|pay|inventory|give_weapon)\b/.test(code.replace(/--.*$/gm,'')),'Keep the getaway outside the economy');
+    }
+    assert(!/\bwallet[ \t]*(?:\.[ \t]*(?!get\b)\w+|\[)|net\.emit\([^)]*["']wallet:/m.test(code),'Game money is read-only in '+name+'/'+file);
+    if(name==='coop-repo')assert(!/\bcall\s*\(\s*["']online["']/.test(code),'Suncoast stays simulated');
     if(name==='vice-places')assert(!/\b(spawn_car|remove_object|garage_request|garage_confirm|set_car_looks|teleport|charge|pay)\s*\(/.test(code),'Keep City Guide away from world and wallet mutations');
     if(name==='coop-repo'&&!file.startsWith('field'))assert(!/\b(spawn_car|remove_object|set_car_looks)\b/.test(code));
     for(const [,cmd] of code.matchAll(/register_command\(\s*"([^"]+)"/g)){
       assert(!commands.has(cmd),'Duplicate command '+cmd);commands.add(cmd);
     }
     for(const [,verb] of code.matchAll(/call\s*\(\s*"online"\s*,\s*"([^"]+)"/g)){
-      assert((name==='vice-places' && (['dealer_rules','garage_cars'].includes(verb)||file==='house.luau' && ['charge','balance'].includes(verb))) || (name==='friends-wardrobe' && file==='counter.luau' && ['balance','charge'].includes(verb)) || (name==='dealership' && verb==='balance') || (name==='coop-deliveries' && ['balance','pay'].includes(verb)),name+' unexpected Online request '+verb);
+      assert((name==='vice-places' && (['dealer_rules','garage_cars','dealer_catalog'].includes(verb)||file==='house.luau' && ['charge','balance'].includes(verb))) || (name==='friends-wardrobe' && file==='counter.luau' && ['balance','charge'].includes(verb)) || (name==='dealership' && verb==='balance') || (name==='coop-deliveries' && ['balance','pay'].includes(verb)),name+' unexpected Online request '+verb);
     }
     run(compile,['--null',p],true);scripts++;
   }
@@ -73,7 +79,7 @@ console.log('PASS: five manifests, '+scripts+' scripts, unique commands, UI refe
 
 const lib=n=>res('coop-repo',n+'.luau'),wrap=src=>'do\n'+src+'\nend';
 const engine=lib('case'),server=wrap(lib('server')),adapter=lib('field-server');
-const field=[engine,lib('field'),lib('dispatch'),lib('last-stop'),lib('white-glove'),lib('last-key'),lib('sunday'),lib('owners'),lib('transfer'),lib('shift'),test('field-checks'),adapter];
+const field=[engine,lib('field'),lib('dispatch'),lib('last-stop'),lib('white-glove'),lib('last-key'),lib('sunday'),lib('owners'),lib('roadside'),lib('transfer'),lib('shift'),test('field-checks'),adapter];
 const co=f=>(f==='server'?wrap(res('coop-deliveries','yard.luau'))+'\n':f==='client'?wrap(res('coop-deliveries','sunrise.luau'))+'\n'+wrap(res('coop-deliveries','mobile.luau'))+'\n':'')+res('coop-deliveries',f+'.luau'),del=f=>test('deliveries/'+f);
 const points=co('config').replaceAll('\r','').split('stops=')[1].trim().slice(0,-1);
 assert(lib('transfer').replaceAll('\r','').includes('local drops='+points),'Suncoast and courier drop lists differ');
@@ -81,6 +87,8 @@ assert.equal(res('coop-repo','CREDITS.txt').replaceAll('\r',''),res('coop-delive
 const yard=[del('fixture'),co('config'),del('yard-fixture'),wrap(co('server'))];
 const suites={
   mobileServer:[...yard,del('mobile-server')],
+  yardCarry:[...yard,del('carry')],
+  runnerPose:[del('client'),wrap(co('client')),del('motion')],
   rearTransfer:[...yard,del('rear-checks')],
   yardReload:[...yard,del('yard-finish'),wrap(co('server')),del('yard-reload')],
   yardDenials:[...yard,del('yard-denials')],
@@ -92,6 +100,10 @@ const suites={
   server:[engine,test('server-fixture'),server,test('server-checks'),server,test('restart-checks')],
   field:[...field,test('field-event-checks')],
   transferFailure:[...field.slice(0,-1),'local removeCalls=0;remove_object=function() removeCalls+=1;error("no reply") end',adapter,test('transfer-failure')],
+  roadside:[...field.slice(0,-1),test('road-fixture'),adapter,test('road-checks')],
+  roadClient:[test("client-fixture"),wrap(lib("roadside-client")),lib("client"),test("road-client")],
+  fleet:[...field.slice(0,-1),test('fleet-fixture'),adapter,test('fleet-checks'),adapter,test('fleet-reload')],
+  walletView:[del('client'),del('native-fixture'),wrap(co('client')),del('wallet')],
   transfer:[...field,test('transfer-checks'),adapter,test('transfer-reload')],
   shift:[...field,test('shift-checks'),adapter,test('shift-reload-checks')],
   yardSolo:[...field.slice(0,-1),test('contract-fixture'),test('specialist-fixture'),adapter,test('yard-open'),test('yard-solo'),adapter,
@@ -133,6 +145,7 @@ const suites={
     'assert(not shift.ready and #shift.snapshot(people[1]).actions==0,"A malformed proof must pause dispatch")'],
   lunch:[...field,test('lunch-checks'),adapter,test('locker-checks'),adapter,
     'assert(not shift.ready and #shift.snapshot(people[1]).actions==0 and spawns==4,"Invalid receipt must pause dispatch")'],
+  fleetClient:[test('client-fixture'),lib('client'),test('fleet-client')],
   client:[test('client-fixture'),lib('client'),test('client-checks')],
   deliveryBoard:[del('fixture'),co('server'),del('board')],
   deliveries:[del('fixture'),co('server'),del('checks')],
@@ -165,12 +178,28 @@ suites.streetJobs=[...sunsetBase,pt('street-jobs')];
 suites.streetDelivery=[del('fixture'),co('config'),del('yard-fixture'),"local exposes={};function provide(k,f) exposes[k]=f end",wrap(co('server')),wrap(city('street')),del('face')];
 suites.sunsetStreet=[...sunsetBase,pt('street-pair')];
 suites.nativeShop=[pt('client-fixture'),pt('native-fixture'),wrap(city('pin')),wrap(city('phone')),wrap(city('street-client')),wrap(city('client')),pt('native-shop')];
+suites.getaway=[...sunsetBase.slice(0,-1),wrap(city("getaway")),
+ 'local stars={[1]=0,[2]=0,[3]=0};wanted={get=function(i) return stars[i] end}',
+ pt('sunset-fixture'),'local recovery=false;local crewCall=call;function call(r,k,id) if r=="coop-repo" and k=="suncoast_active" then return recovery end;return crewCall(r,k,id) end',pt('getaway')];
+suites.getawayView=[pt("client-fixture"),pt("native-fixture"),wrap(city("getaway-client")),wrap(city("street-client")),pt("getaway-client")];
 const cityServer=[pt('server-fixture'),wrap(city('shops')),wrap(city('server'))];
 const houseBase=[pt('server-fixture'),pt('house-fixture'),wrap(city('shops')),wrap(city('house')),wrap(city('server'))];
 suites.homeGarage=[...houseBase,pt('home-garage')];
 suites.home=[...houseBase,pt('home'),wrap(city('server')),pt('home-reload')];
 suites.orders=[...houseBase,pt('orders')];
+suites.picnic=[...sunsetBase,'events={};rpc={};timers={};out={};call=currentCall;local stars={0,0,0};wanted={get=function(i) return stars[i] end};local recovering=false',
+  pt("house-fixture"),'local stock=call;function call(r,v,...) if r=="coop-repo" and v=="suncoast_active" then return recovering end;return stock(r,v,...) end',
+  wrap(city('getaway')),wrap(city("shops")),wrap(city("picnic")),wrap(city("house")),wrap(city("server")),pt("picnic")];
+suites.breakView=[pt('client-fixture'),wrap(city("break-client")),pt('break-client')];
+suites.findCar=[...cityServer,pt('find-car')];
+const liftServer=[...sunsetBase,'events={};rpc={};timers={};out={};call=currentCall;local stars={0,0,0};wanted={get=function(i) return stars[i] end};local recovery=false',
+  pt('house-fixture'),'local baseCall=call;function call(r,k,id,...) if r=="coop-repo" and k=="suncoast_active" then return recovery end;return baseCall(r,k,id,...) end',
+  wrap(city('getaway')),wrap(city("shops")),wrap(city("lift")),wrap(city("server")),pt('ride-base')];
+suites.lift=[...liftServer,pt('ride')];
+suites.liftCancel=[...liftServer,pt('ride-cancel')];
 suites.cityMeet=[...cityServer,pt('meet')];
+suites.streetStops=[...sunsetBase,'events={};rpc={};timers={};out={};call=currentCall;wanted={get=function() return 0 end}',
+  wrap(city('getaway')),wrap(city('shops')),wrap(city('server')),pt('street-stops')];
 suites.cityPavement=[...cityServer,pt('pavement'),wrap(city('server')),pt('door-reload')];
 suites.cityArrival=[...cityServer,pt('arrival')];
 suites.citySalons=[...cityServer,pt('salons')];
@@ -183,6 +212,7 @@ suites.cityTrip=[...cityServer,'events.resource_started();local game=tick;local 
   ...cityClient,pt('trip')];
 suites.sunsetClient=[pt('client-fixture'),pt('sunset-client'),wrap(city('pin')),wrap(city('evening')),wrap(city('phone')),wrap(city('client')),pt('sunset-input')];
 suites.homePhone=[...cityClient,pt('house-phone')];
+suites.liftPhone=[...cityClient,pt('ride-phone')];
 suites.cityPhone=[...cityClient,pt('screens')];
 suites.cityStorefront=[...cityClient,pt('storefront')];
 suites.cityVisits=[...cityClient,pt('visits')];
@@ -193,7 +223,11 @@ try {
   for(const [name,code] of Object.entries(suites)){
     const f=path.join(tmp,name+'.luau');
     fs.writeFileSync(f,code.join('\n'));
-    try {run(cli,[f]);} finally {fs.unlinkSync(f);}
+    try {process.stdout.write(execFileSync(cli,[f],{cwd:root,encoding:'utf8'}));} catch(e) {
+      const line=Number((String(e.stderr||e.message).match(/\.luau:(\d+)/)||[])[1]);
+      if(line)console.error('Luau failure in '+name+' on '+line+' '+code.join('\n').split('\n')[line-1]);
+      throw e;
+    } finally {fs.unlinkSync(f);}
   }
 }finally{fs.rmdirSync(tmp)}
 for(const ui of ['dealership','wardrobe','deliveries'])run(process.execPath,['tests/'+ui+'/ui-checks.mjs']);

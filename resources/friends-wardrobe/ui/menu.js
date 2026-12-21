@@ -38,7 +38,7 @@ function showTab(id){
  for(const [key,[tab]] of Object.entries(sections)){
   el(key).hidden=id!==key;el(tab).setAttribute('aria-pressed',String(key===id));
  }
- el('fitting').hidden=(id==='saved'||id==='profile')&&!ready;
+ el('fitting').hidden=!ready&&(id==='saved'||id==='profile'||(id==='clothing'&&!clothing));
  el('screen').textContent=sections[id][1];el('hint').textContent=sections[id][2];
  if(!saving&&deleting===null&&!busy)status('');
 }
@@ -169,11 +169,11 @@ window.addEventListener('message',({data})=>{
  if(data?.type==='look-open'){
   page=0;
   for(const field of ['search','name','nickname'])el(field+'-key').hidden=typeof window.SixMPad?.openKeyboard!=='function';
-  showPerson(null);el('nickname').value='';el('on-join').checked=false;showTab(data.section==='saved'?'saved':ready&&clothing?'clothing':'profile');
+  showPerson(null);el('nickname').value='';el('on-join').checked=false;showTab(data.section==='saved'?'saved':data.section==='fitting'||(ready&&clothing)?'clothing':'profile');
   models=Array.isArray(window.WARDROBE_MODELS)?window.WARDROBE_MODELS:[];el('panel').hidden=false;el('category').replaceChildren(new Option('All characters',''));for(const c of [...new Set(models.map(m=>m.category))].sort())el('category').add(new Option(c,c));render();if(!models.length)status('The character catalog could not load. Close and reopen the wardrobe.');
  }
  if(data?.type==='look-close')el('panel').hidden=true;
- if(data?.type==='look-preview'){ready=data.ready===true;clothing=data.clothing===true;el('checked').checked=false;el('outfit-check').hidden=!clothing;el('apply').disabled=busy||!ready;el('inspect').disabled=busy||!ready;el('preview-status').textContent=data.message;el('preview-help').hidden=ready;el('fitting').hidden=!ready&&(!el('saved').hidden||!el('profile').hidden);}
+ if(data?.type==='look-preview'){ready=data.ready===true;clothing=data.clothing===true;el('checked').checked=false;el('outfit-check').hidden=!clothing;el('apply').disabled=busy||!ready;el('inspect').disabled=busy||!ready;el('preview-status').textContent=data.message;el('preview-help').hidden=ready;el('fitting').hidden=!ready&&(!el('saved').hidden||!el('profile').hidden||(!el('clothing').hidden&&!clothing));}
  if(data?.type==='look-preview'){dressed=data.items||[];checkout();}
  if(data?.type==='look-offer'&&ready&&clothing){
   if(!Array.isArray(data.data?.items)||!data.data.items.every(id=>dressed.includes(id))
@@ -183,7 +183,9 @@ window.addEventListener('message',({data})=>{
   el('total').textContent=quote.place+' · Online $'+quote.before+' → $'+(quote.before-quote.cost);
   el('purchase').textContent='Buy for $'+quote.cost;
  }
- if(data?.type==='look-clothing'){el('body-info').textContent='Choose one piece per row. Inspect the mannequin before buying.';body=data.gender;garmentControls(body);checkout();status('Everyday pieces are free. Visit a fitting room for boutique checkout.');}
+ if(data?.type==='look-clothing'){
+  if(data.fitting)el('collection').value='shop';
+  el('body-info').textContent='Leave three metres clear for the mannequin.';body=data.gender;garmentControls(body);checkout();status(data.fitting?'Preview a look first. Nothing is charged until you confirm the price.':'Everyday pieces are free. Visit a fitting room for boutique checkout.');}
  if(data?.type==='look-applying'){lock(true);status(data.message);}
  if(data?.type==='look-applied'){lock(false);status(data.message);}
  if(data?.type==='look-saved'){if(data.data?.requestId!=null){clearTimeout(saveTimer);clearTimeout(deleteTimer);saving=false;deleting=null;lock(busy);}saved(data.data?.looks);if(data.data&&'person' in data.data)showPerson(data.data.person);if(data.data?.bag){bag=data.data.bag;checkout();}if(data.data?.message)status(data.data.message);}

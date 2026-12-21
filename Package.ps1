@@ -6,9 +6,9 @@ if ($version -notmatch '^\d+\.\d+\.\d+-alpha\.\d+$') {throw 'Unexpected release 
 & node (Join-Path $PSScriptRoot 'check.mjs')
 if ($LASTEXITCODE -ne 0) {throw 'Offline tests failed'}
 $runtime=@{
-    'vice-places'='CREDITS.txt client.luau evening.luau house.luau lane.luau one-pin.luau phone.luau pin.luau pin-book.luau resource.toml server.luau shops.luau street.luau street-client.luau sunset-store.luau sunset.luau ui/evening.css ui/evening.js ui/index.html'
+    'vice-places'='CREDITS.txt break-client.luau picnic.luau client.luau evening.luau getaway.luau getaway-client.luau house.luau lane.luau lift.luau one-pin.luau phone.luau pin.luau pin-book.luau resource.toml server.luau shops.luau street.luau street-client.luau sunset-store.luau sunset.luau ui/evening.css ui/evening.js ui/index.html'
     'coop-deliveries'='CREDITS.txt client.luau config.luau mobile.luau resource.toml server.luau sunrise.luau ui/index.html ui/keys.js ui/menu.js ui/style.css ui/vice.css yard.luau'
-    'coop-repo'='CREDITS.txt case.luau client.luau dispatch.luau field-server.luau field.luau last-key.luau last-stop.luau owners.luau resource.toml server.luau shift.luau sunday.luau transfer.luau ui/board.css ui/board.js ui/index.html white-glove.luau'
+    'coop-repo'='CREDITS.txt case.luau client.luau dispatch.luau field-server.luau field.luau last-key.luau last-stop.luau owners.luau resource.toml roadside-client.luau roadside.luau server.luau shift.luau sunday.luau transfer.luau ui/board.css ui/board.js ui/index.html white-glove.luau'
     'friends-wardrobe'='KEROSENE-LICENSE NOTICE.md client.luau counter.luau garments.luau models.json resource.toml server.luau ui/garments.js ui/index.html ui/keys.js ui/menu.js ui/models.js ui/style.css ui/vice.css'
     'dealership'='GPL-3.0.txt KEROSENE-LICENSE NOTICE.md client.luau resource.toml server.luau ui/index.html ui/keys.js ui/menu.js ui/style.css ui/vice.css'
 }
@@ -54,15 +54,17 @@ function Write-ViceLifeArchive([string]$BasePath,[string[]]$Entries,[string]$Fil
 }
 Write-ViceLifeArchive $PSScriptRoot $entries "Vice-Life-$version.zip"
 $archives=@("Vice-Life-$version.zip")
-$common=@('resource.toml','street.luau')
-foreach($from in 16,17,18,19){
-    $patch=@($common)
-    if($from -lt 19){$patch+=@('client.luau','server.luau','street-client.luau','sunset.luau')}
-    if($from -lt 18){$patch+=@('evening.luau','lane.luau','one-pin.luau','pin-book.luau','ui/evening.css','ui/evening.js','ui/index.html')}
-    if($from -eq 16){$patch+=@('phone.luau','sunset-store.luau')}
-    $patch=@($patch | Sort-Object | ForEach-Object { "resources/vice-places/$_" })
-    $patch+=@("resources/coop-deliveries/resource.toml","resources/coop-deliveries/server.luau")
-    $name="Vice-Life-Alpha-$from-to-20.zip"
+# Only package changed files from the explicit runtime allowlist.
+$baseline=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'tests/upgrade-manifest.json') -Raw | ConvertFrom-Json -AsHashtable
+$hashes=@{}
+foreach($path in $entries){
+    if($path.StartsWith('resources/')){$hashes[$path]=(Get-FileHash -LiteralPath (Join-Path $PSScriptRoot $path)).Hash}
+}
+foreach($from in 16..26){
+    $prior=$baseline[[string]$from].files
+    if(!$prior){throw "Missing baseline for Alpha $from"}
+    $patch=@($hashes.Keys | Where-Object { $prior[$_] -ne $hashes[$_] } | Sort-Object)
+    $name="Vice-Life-Alpha-$from-to-27.zip"
     Write-ViceLifeArchive $PSScriptRoot $patch $name
     $archives+=$name
 }

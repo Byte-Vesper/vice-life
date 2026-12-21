@@ -49,15 +49,13 @@ remote["coop:progress"]({stage="delivery"})
 assert(placed==3 and table.concat(released,",")=="1,2,3" and opened[#opened].type=="courier-clear")
 remote["coop:result"]({state="submitted"})
 assert(opened[#opened].type=="courier-result")
-local blip,played,ended=nil,0,0
+local blip
 marker={set=function(id,pt) assert(id=="parts");blip=pt end,clear=function(id) assert(id=="parts");blip=nil end}
-anim={play=function(dict,clip,settings) assert(settings.mode=="once" and settings.cancel_on_move and settings.duration<=1000);played+=1 end,
-    stop=function(_,dict,clip) assert(dict=="mp_common" and clip=="givetake1_a");ended+=1 end}
 remote["coop:yard"]({x=-1660,y=-2191,z=8,label="Suncoast",open=true,pin=true})
 assert(placed==4 and not focus and marks[1].listed and not blip)
 remote["coop:route"]({x=-1657,y=-2191,z=8,label="Bag",ground=true})
 assert(#marks==1 and marks[1].label=="Bag" and blip and blip.z==8)
-remote["coop:gesture"]();assert(played==1)
+remote["coop:gesture"]({action="pick"}) -- presentation hooks absent
 remote["coop:route"]({x=-1110,y=-1295,z=5,label="Tequesta"})
 assert(#marks==2 and not blip,"No ground marker at an unverified height")
 remote["coop:yard"]({x=-1660,y=-2191,z=8,label="Suncoast",open=true,pin=true})
@@ -65,5 +63,5 @@ assert(placed==6,"Directory update cannot steal an active route pin")
 remote["coop:route"](nil);assert(#marks==1 and marks[1].listed)
 remote["coop:recovery"]();assert(exec=="recovery")
 events.resource_stopping()
-assert(not marks and not focus and not blip and ended==1 and released[#released]==6)
-print("PASS: site GPS, bag marker, site refresh, role gesture and owned route clean-up")
+assert(not marks and not focus and not blip and released[#released]==6)
+print("PASS: site GPS, bag marker, site refresh, missing pose hooks and owned route clean-up")

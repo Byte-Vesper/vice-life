@@ -17,3 +17,11 @@
 .trade .metrics{margin:0}
 #confirm-info{font-size:1.04rem;color:var(--light)}
 @media(max-height:800px){.metrics{padding:.38rem .75rem}.metrics strong{font-size:1.1rem}.metrics,.toolbar{margin-bottom:.42rem}.car h2{font-size:1rem}.car strong{font-size:1.04rem}.car{gap:.15rem!important}}
+#changed-price{color:var(--orange);font-size:.98rem}
+#offer-window{color:var(--sea);font:var(--mono);letter-spacing:.04em;text-transform:uppercase}
+#offer-window[data-urgent=true]{color:var(--orange)}
+#offer-time{font-variant-numeric:tabular-nums}
+.track{height:.33rem;border-radius:.4rem;background:#355556;overflow:hidden;margin-top:.39rem}
+#offer-fill{height:100%;background:currentColor;border-radius:inherit;transform-origin:left}
+@media(prefers-reduced-motion:no-preference){#offer-fill{transition:transform .2s linear}}
+@media(max-height:560px){#confirm{padding:.85rem}.trade{gap:.52rem;padding:.9rem}}

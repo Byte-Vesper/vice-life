@@ -11,7 +11,7 @@ blocked=true;closePhone();assert(last().action=="directory")
 blocked=false;advance()
 assert(last().action=="visit" and last().key=="southside" and #ran==0)
 gps={id=999};reply("open",{kind="style",place="Slinger",key=shop.key})
-advance();assert(ran[1]=="wardrobe" and gps.id==999 and display==nil)
+advance();assert(ran[1]=="wardrobe fitting" and gps.id==999 and display==nil)
 launch();pick(0,false);local count=#requests
 reply("near",{});closePhone()
 assert(#requests==count and not tags.counter and not targets[3])

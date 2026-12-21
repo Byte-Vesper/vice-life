@@ -48,13 +48,30 @@ function CityPhone.new(api)
             again(if data.action=="meet" then "Check the meetup notification" elseif data.action=="end" then "Check the stop notification" else "Check your map for the route")
         end}
     end
+    local function rideRow(rows,lift)
+        local function add(label,verb)
+            table.insert(rows,{label,function()
+                api.ask({action="lift",verb=verb,token=lift.token})
+                again("Check the pickup notification")
+            end})
+        end
+        if lift.ask then
+            add("Ask for pickup · Share this curb","ask")
+        elseif lift.driver and not lift.accepted then
+            add("Pick up for "..short(lift.name,25),"drive")
+            add("Decline ride","pass")
+        else
+            add("Cancel pickup · "..short(lift.name,20),"cancel")
+        end
+    end
     local function routed(place,ok)
         if not opened or routing~=place.key or not routing then return end
         routing=nil
         if not ok then return again("GPS unavailable · Check the map") end
         local rows={{"GPS · "..short(place.name,26)},{"Back to places",home}}
+        if place.lift then rideRow(rows,place.lift) end
         if paired then table.insert(rows,row("Send to partner",{action="meet",key=place.key})) end
-        table.insert(rows,{if place.kind=="salon" then "Find the chair · Use game controls" elseif place.kind=="market" or place.kind=="cafe" then "Step out · Open Home & food" elseif place.staff then "Step out and meet the clerk" elseif place.door then "On foot · Look for the shop sign" else "Park nearby · Visit from sidewalk"})
+        table.insert(rows,{if place.kind=="salon" then "Find the chair · Use game controls" elseif place.kind=="market" or place.kind=="cafe" then "On foot · Face a friend for coffee" elseif place.staff then "Step out and meet the clerk" elseif place.door then "On foot · Look for the shop sign" else "Park nearby · Visit from sidewalk"})
         show(rows)
     end
     local function locations(kind,s,first)
@@ -119,6 +136,7 @@ function CityPhone.new(api)
         paired=s.paired;routing=nil;outings=s.services or {}
         local rows={}
         if s.busy then table.insert(rows,{"On delivery · GPS protected"})
+        elseif s.lift and not s.lift.ask then rideRow(rows,s.lift)
         elseif s.invite then
             table.insert(rows,row("Meet at "..short(s.invite,26),{action="accept",token=s.token}))
         end
@@ -137,7 +155,8 @@ function CityPhone.new(api)
             table.insert(rows,{"Fitting rooms",function() locations("style",s,1) end})
         end
         table.insert(rows,{"My garage",function() waitFor("garage") end})
-        if s.paired and not s.busy and s.selected then
+        if s.lift and s.lift.ask and not s.busy then rideRow(rows,s.lift) end
+        if s.paired and not s.busy and s.selected and (not s.lift or s.lift.ask) then
             table.insert(rows,row("Share "..short(s.destination,23),{action="meet",key=s.selected}))
         end
         if s.here and not s.visit and not s.busy then table.insert(rows,{"Here · "..s.here}) end
@@ -151,10 +170,19 @@ function CityPhone.new(api)
         if s.survey and not s.busy then table.insert(rows,{"Admin · Shop entrance",function() setup(s) end}) end
         if not s.paired then table.insert(rows,{"Pair up in Vice Life to share"}) end
         if SunsetEvening and not s.busy then
-            if #rows>=11 then
-                for i,row in rows do if not row[2] then table.remove(rows,i);break end end
-            end
             table.insert(rows,{"Sunset · Free night out",evening})
+        end
+        -- Retain every action on the eleven-row game phone, including
+        -- admin controls on a block with an invitation and a current route.
+        for i=#rows,1,-1 do
+            if #rows<=11 then break end
+            if not rows[i][2] then table.remove(rows,i) end
+        end
+        if #rows>11 then
+            local tail={}
+            while #rows>10 do table.insert(tail,1,table.remove(rows)) end
+            table.insert(tail,{"Back to places",home})
+            table.insert(rows,{"More places",function() show(tail) end})
         end
         if #rows<11 then table.insert(rows,{"Refresh",home}) end
         show(rows)
@@ -299,7 +327,8 @@ function CityPhone.new(api)
             elseif e.kind=="back" then
                 if e.list then
                     if SunsetEvening then SunsetEvening.dismiss() end
-                    waiting=nil;show({{"Refresh places",home}})
+                    waiting=nil
+                    if opened then home() end
                 else dismiss() end
             elseif e.kind=="select" and not e.list then
                 opened=true

@@ -17,6 +17,7 @@ end
 function object(n) if vehicle and vehicle.id==n then return vehicle end end
 function is_admin(id) return id==1 end
 local sites,held,bags,options,card,seen={},{},{},{},{},{}
+local gestures={}
 local latest=0
 local function create(list,spec)
     latest+=1;list[latest]=spec;return latest
@@ -26,15 +27,15 @@ local function destroy(list,n)
 end
 npc={create=function(spec) return create(sites,spec) end,remove=function(n) return destroy(sites,n) end}
 prop={place=function(spec) return create(bags,spec) end,remove=function(n) return destroy(bags,n) end}
-props={attach=function(id,model,bone)
-    assert(model=="cc8b2ec5037e818d" and bone=="right_hand")
+props={attach=function(id,model,bone,offset,turn)
+    assert(model=="b3d251bab367eb1b" and bone=="right_hand" and offset.x==0.04 and turn.y==90)
     return create(held,id)
 end,detach=function(n) return destroy(held,n) end}
 target={add=function(t) return create(options,t) end,remove=function(n) return destroy(options,n) end}
 local originalEmit=net.emit
 net.emit=function(id,name,data)
     if name=="coop:yard" then card[id]=data end
-    if name=="coop:gesture" then seen[id]=(seen[id] or 0)+1 end
+    if name=="coop:gesture" then seen[id]=(seen[id] or 0)+1;table.insert(gestures,{id=id,data=data,marker=marks[id]}) end
     originalEmit(id,name,data)
 end
 local get,transaction=db.one,db.transaction
@@ -72,7 +73,7 @@ local function launch()
 end
 local function take()
     local n,b=next(bags)
-    assert(b.solid==false and b.zone==0 and b.z==12)
+    assert(b.model=="0xb3d251bab367eb1b" and b.solid==false and b.zone==0 and b.z==12)
     walk(2,spot(b));drive(spot(startPt,8))
     handlers.prop_interact(2,n,b.data)
     assert(progressLog[2].phase=="load" and not next(bags) and next(held))

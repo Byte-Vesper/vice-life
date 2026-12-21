@@ -2,11 +2,59 @@
 
 # Vice Life
 
-Invite a friend to deliver packages, follow the pickup pin and earn the full rate each. After work, meet at the diner or play a few frames of bowling. You can do it all by facing each other and using the in-game interaction list.
+**Alpha 27 · Pick me up** brings five optional resources to private FasterMP servers. Pair up for a paid delivery, work a Suncoast recovery or meet for coffee. Most activities are built for two friends. The wardrobe, showroom and several Suncoast calls also work solo.
 
-**Alpha 20 playtest** brings five optional resources together for private FasterMP servers. The jobs focus on two friends playing together. You can try the wardrobe, showroom and Suncoast on your own.
+[**Download Alpha 27 for servers**](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-0.30.0-alpha.27.zip) · [**Upgrade from Alpha 20**](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-Alpha-20-to-27.zip) · [All upgrades and checksums](downloads/) · [Install guide](VICE-LIFE.md)
 
-[**Download Alpha 20 for servers**](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-0.23.0-alpha.20.zip) · [Upgrade ZIPs and checksums](downloads/) · [**Try the in-game controls**](docs/STREET-TEST.md) · [Home and wardrobe](docs/LIFE-TEST.md) · [Meet at the door](docs/CITY-TEST.md) · [Two-player parts run](docs/YARD-TEST.md) · [Install or upgrade](VICE-LIFE.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Report an issue](https://github.com/Byte-Vesper/vice-life/issues/new/choose)
+## Catch a ride
+
+1. Form a delivery crew and stay off duty. Stand by the curb, pick a public destination in **City Guide → Places & crew** and choose **Ask for pickup · Share this curb**.
+2. Your partner stops, opens **Places & crew** and accepts. Only the driver gets the pickup point. Put the phones away.
+3. Get in as a passenger. Keep the shared car stopped for two seconds. Once both seats register, the driver’s GPS switches to the destination. Step out together to finish.
+
+No fare or vehicle spawn. The pickup pin stays where you requested the ride. For the first two-player check, [take a ride to a café](docs/PICKUP-TEST.md).
+
+## Catch up from Alpha 20
+
+| Try it | What changed |
+| --- | --- |
+| [Coffee and shopping](docs/BREAK-TEST.md) | Share takeout, find a parked car in the showroom or start a fitting without browsing characters. |
+| [Roadside assistance](docs/ROADSIDE-TEST.md) | Help with fuel, damage and rollover calls in Suncoast. |
+| [Getaways](docs/CREW-TEST.md) | Agree on a meetup and drive away from a shared shop scene. |
+| [Parts runs](docs/YARD-TEST.md) | Pick up a kit, load the trunk and bring it to Ellis. |
+| [Showroom offers](docs/MENU-REVIEW.md) | Check a changed quote or review a pending sale without submitting it twice. |
+
+[Street controls](docs/STREET-TEST.md) · [Home and wardrobe](docs/LIFE-TEST.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Report an issue](https://github.com/Byte-Vesper/vice-life/issues/new/choose)
+
+## Alpha 26 · Coffee break
+
+Meet outside a café, face your friend and offer a free coffee. Either player can also bring takeout to the beach and share it there. Your friend can pass, and a packed order stays yours until you both agree. Walk away to end the short pose.
+
+A second key can change hands at your door. Find a parked shared car in the showroom by looking at it, walk into a clothing shop ready to try things on, and see the next delivery rate without asking for a new quote after every run. For Suncoast, join your friend in person, dispatch from the bay and handle the lunch box and inspection beside the car.
+
+[Try the free two-player route](docs/BREAK-TEST.md) · [Upgrade from Alpha 25](downloads/Vice-Life-Alpha-25-to-27.zip)
+
+## Alpha 25 · Meet back here
+
+Face a friend at your regroup spot, decide who goes inside and take a car to a compatible Free Roam shop. The driver can tap the horn to send a pickup pin. Once you’ve both lost your stars, follow the route back and step out together. The game runs the shop scene and handles its rewards. The recap stays private for this session.
+
+On quieter trips, pick a public stop on one phone. Face your delivery partner to share the route. They can accept it without opening their phone. [Controls and limits](VICE-LIFE.md#plan-a-getaway).
+
+## Alpha 24 · Roadside assistance
+
+Take an empty-tank call in Suncoast. One partner brings the stranded car back into service and the other drives. Face the car to supply fuel, repair damage or request rollover assistance. [One-trip check](docs/ROADSIDE-TEST.md).
+
+## Alpha 23 · Fuel stop
+
+Drive a Suncoast transfer straight to the drop or stop for fuel. Check the plate, tap the horn at the pump and compare Ellis’s inspection slip after delivery. The escort follows in a separate car. The new **Wallet check** on the Vice Life phone is read-only. [Try the transfer and wallet check together](docs/FLEET-TEST.md).
+
+## Alpha 22 · Picking up parts
+
+Meet Mari at the Southside yard and try `/yard sample` on foot. Pick up a practice kit and walk a few steps. It clears on its own. On a paid trip, the runner can now turn toward the bag, the trunk and Ellis for short in-game actions. [Try the pickup solo or with a partner](docs/YARD-TEST.md).
+
+## Alpha 21 · Showroom offers
+
+Review a purchase or sale without losing your place. When the timer ends or the price fails to arrive, **Get fresh offer** checks the same vehicle again. Price changes are highlighted. **Check trade** reads a submitted trade without sending it again. [Try it without spending anything](docs/MENU-REVIEW.md#motors--showroom).
 
 ## Alpha 20 · Take a job together
 
@@ -62,13 +110,13 @@ Upgrading from the old Suncoast preview? The same `coop-repo` folder and databas
 
 ## Development and testing
 
-Run `node check.mjs` from a source checkout with Node.js 22.10+ and the Luau CLI (`luau` and `luau-compile`) on PATH. Set `LUAU` and `LUAU_COMPILE` for custom binary paths. With PowerShell 7, `./Package.ps1` runs the checks and builds the full server package and direct upgrades from Alphas 16, 17, 18 and 19 in `dist/`. Run `./tests/Verify-Upgrade.ps1` to check the upgrades against the bundled file manifests. A versioned ZIP with different contents is never overwritten.
+Run `node check.mjs` from a source checkout with Node.js 22.10+ and the Luau CLI (`luau` and `luau-compile`) on PATH. Set `LUAU` and `LUAU_COMPILE` for custom binary paths. With PowerShell 7, `./Package.ps1` runs the checks and builds the full server package and direct upgrades from Alphas 16 through 26 in `dist/`. Run `./tests/Verify-Upgrade.ps1` to check the upgrades against the bundled file manifests. A versioned ZIP with different contents is never overwritten.
 
-For an optional browser check, run `node tests/places/sunset-browser.cjs` with Playwright and Chrome available. The illustrated card uses a local browser fixture. In-game focus, controller behavior and the physical venue still need two players. See [the engineering notes](docs/CLUB-NOTES.md) for the tested interfaces and limitations.
+Run `node tests/fleet-browser.cjs` with Playwright and Chrome to check the transfer and inspection layouts. Run `node tests/dealership/review-browser.cjs` with Playwright and Chrome for an offline trade review test. For an optional browser check, run `node tests/places/sunset-browser.cjs` with Playwright and Chrome available. The illustrated card uses a local browser fixture. In-game focus, controller behavior and the physical venue still need two players. See [the engineering notes](docs/CLUB-NOTES.md) for the tested interfaces and limitations.
 
-The 74 Luau suites, four UI suites and in-memory SQLite checks use local fixtures. They cover crew roles, payouts and retries, appearance records, menus, simulated handoff and recovery after interrupted writes. Last Stop, White Glove, The Last Key, Sundays Off, The Family Offer and showroom typing still need the two-PC playtest. [See the playtest checklist](docs/ROADMAP.md#alpha-playtest).
+The 90 Luau suites, four UI suites and in-memory SQLite checks use local fixtures. They cover crew roles, payouts and retries, appearance records, menus, simulated handoff and recovery after interrupted writes. Curbside pickup, coffee breaks, shop shortcuts, roadside assistance, getaway signals, face-to-face route sharing, Last Stop, White Glove, The Last Key, Sundays Off, The Family Offer and showroom typing still need the two-PC playtest. [See the playtest checklist](docs/ROADMAP.md#alpha-playtest).
 
-Run `node tests/menu-preview.mjs` for local menu fixtures. It prints a loopback address. The available paths are `/showroom`, `/trade`, `/garage`, `/characters`, `/clothing`, `/saved`, `/crew`, `/invite`, `/ready`, `/bag`, `/enroute`, `/ellis`, `/loading`, `/drop`, `/route`, `/receipt`, `/start`, `/transfer`, `/placement`, `/drive` and `/handoff`. Fixtures use made-up data. The server closes after 20 minutes. Edit shared controls in `menu-kit/` and run `node menu-kit/sync.mjs --write` before testing.
+Run `node tests/menu-preview.mjs` for local menu fixtures. It prints a loopback address. The available paths are `/showroom`, `/trade`, `/garage`, `/characters`, `/clothing`, `/saved`, `/crew`, `/invite`, `/ready`, `/bag`, `/enroute`, `/ellis`, `/loading`, `/drop`, `/route`, `/receipt`, `/start`, `/transfer`, `/placement`, `/drive`, `/pump`, `/inspection` and `/handoff`. Fixtures use made-up data. The server closes after 20 minutes. Edit shared controls in `menu-kit/` and run `node menu-kit/sync.mjs --write` before testing.
 
 Run `node tests/preview.mjs` for a local Suncoast UI preview. Add `?stage=dispatch`, `?stage=job`, `?stage=ballot`, `?stage=partners`, `?stage=familyOffer`, `?stage=southside`, `?stage=openingDay`, `?stage=sunday`, `?stage=sundayLedger`, `?stage=concierge`, `?stage=inspection`, `?stage=valet`, `?stage=predict`, `?stage=watch&hud`, `?stage=patch`, `?stage=shelf`, `?stage=paid`, `?stage=evidence`, `?stage=standdown`, `?stage=locker` or `?stage=filed` to the printed URL. Stop with Ctrl+C.
 

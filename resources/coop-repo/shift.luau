@@ -56,7 +56,7 @@ function SuncoastShift.new(api,field)
     local function host(p,r) return p.key==r.host and api.admin(p.id) end
     local function stamp(r)
         if not r then return epoch.."-board-"..field.serial end
-        return epoch.."-"..r.serial.."-"..r.revision.."-"..r.job.phase.."-"..(r.job.round or 0)
+        return epoch.."-"..r.serial.."-"..r.revision.."-"..r.job.phase.."-"..(r.job.round or 0)..(if r.job.serviced then "-filled" else "").."/"..(r.job.serviceSeq or 0)
     end
     local function tell(p,line) api.say(p.id,line) end
     local function radio(r,line)
@@ -90,7 +90,7 @@ function SuncoastShift.new(api,field)
         for i,x in rec.shares do
             shares[i]={name=x.name,amount=x.amount,role=x.role,credits=x.credits,rep=x.rep}
         end
-        return {id=rec.id,transfer=rec.transfer,night=rec.night,valet=rec.valet,trail=rec.trail,proof=rec.proof,bend=rec.bend,order=rec.order or 1,favor=rec.favor==true,simulated=true,base=rec.base,rush=rec.rush,total=rec.total,shares=shares,
+        return {id=rec.id,vehicle=rec.vehicle,transfer=rec.transfer,night=rec.night,valet=rec.valet,trail=rec.trail,proof=rec.proof,bend=rec.bend,order=rec.order or 1,favor=rec.favor==true,simulated=true,base=rec.base,rush=rec.rush,total=rec.total,shares=shares,
             seconds=rec.seconds,search=rec.search,route=rec.route,swaps=rec.swaps,hints=rec.hints}
     end
     function self.remember(rec)
@@ -134,7 +134,7 @@ function SuncoastShift.new(api,field)
     end
     local function finish(r,now)
         local j=r.job
-        local rec={schema=1,order=j.order,simulated=true,swaps=j.swaps,hints=j.hints,host=r.host}
+        local rec={schema=1,vehicle=field.vehicle(r),order=j.order,simulated=true,swaps=j.swaps,hints=j.hints,host=r.host}
         if j.order==3 then
             rec.schema=2;rec.resolution="standdown";rec.file=j.file;rec.proof=D.proof(j.file)
             rec.base=600;rec.total=600;rec.rush=0;rec.seconds=seconds(now-j.started);rec.search=rec.seconds
@@ -230,7 +230,13 @@ function SuncoastShift.new(api,field)
                 row("yard","Southside · Offers & owner’s desk")
                 if d.transfer then
                     s.transfer=d.transfer
-                    s.objective="Stand where you want the car, facing the road. Leave 8 m clear around you."
+                    if s.admin and not d.transfer.roadside and (d.transfer.service or (field.canFill and T.stop(p.pos,d.transfer))) then
+                        row("fuel",if d.transfer.service then "Go direct · Skip fuel stop" else "Add a fuel stop")
+                    end
+                    if s.admin and field.canFill and not d.transfer.service then
+                        row("roadside",if d.transfer.roadside then "Switch to regular transfer" else "Take a roadside call")
+                    end
+                    s.objective=if d.transfer.roadside then "Mark a safe place for a stranded car. The second player handles the fuel." else "Stand where you want the car, facing the road. Leave 8 m clear around you."
                     row("story","Back to story calls")
                 else
                     row("other",if d.order==1 then "View 002 · The Lunch Box" else "View 001 · Two of a Kind")
@@ -274,10 +280,25 @@ function SuncoastShift.new(api,field)
         end
         local phase=j.phase
         s.transfer=j.transfer
+        s.vehicle=field.vehicle(r)
+        if s.vehicle and me.role=="driver" then
+            if r.stage=="live" and not j.before and not j.picked and j.phase~="clearing" then s.observe="before";s.scanAt=r.target
+            elseif j.phase=="returned" and not j.after then s.observe="after" end
+        end
         if phase=="review" then s.objective=r.warning or "Stop. Admin review required.";return s end
         if phase=="filing" then s.objective="Filing the crew receipt. Wait for confirmation.";return s end
-        if j.transfer then return T.view(s,r,p,field,row,lead,now) end
+        if j.transfer then
+            T.view(s,r,p,field,row,lead,now)
+            if phase=="invite" then
+                local driver=field.live(r.host)
+                s.inviter=driver and driver.id
+            end
+            SuncoastRoad.view(s,r,p,field,row,now)
+            return s
+        end
         if phase=="invite" then
+            local inviter=field.live(r.host)
+            s.inviter=inviter and inviter.id;s.title=titles[j.order]
             s.objective=if lead then "Waiting for your partner to accept." else r.members[1].name.." invited you to "..titles[j.order].."."
             if not lead then row("accept","Join this crew","primary") end
             row("decline",if lead then "Withdraw invitation" else "Decline invitation","danger")
@@ -361,10 +382,9 @@ function SuncoastShift.new(api,field)
             if not s.hint then row("hint","Ask Mari for a hint") end
         elseif phase=="favor" then
             s.turn=nil;s.bay=nil;s.box=j.box;s.dent=j.dent;s.sticker=j.sticker
-            s.objective=if j.box then "Box returned. Match the old damage to Ellis’s note."
-                elseif j.dent then "Damage logged. Check the sticker before returning the box."
-                elseif me.role=="spotter" or #r.members==1 then "Match the family’s sticker to the right box. No rush clock yet."
-                else "Check Ellis’s note and record the old damage. Your partner can return the box."
+            s.objective=if j.box then "Face the car to log the old damage."
+                elseif j.dent then "Face the car to return the matching box."
+                else "Face the car. Return the box and log the old damage."
             if not j.box then
                 row("turtle","Return turtle box");row("rocket","Return rocket box")
             end
@@ -447,7 +467,7 @@ function SuncoastShift.new(api,field)
         end
         if partner then
             r.members[2].role="spotter"
-            change(r,"invite",p.name.." invited "..partner.name.." to "..titles[order]..(if r.job.walk then " (on foot only)" else "").." • Open /recovery or F3 to answer within 90 seconds.")
+            change(r,"invite",p.name.." invited "..partner.name.." to "..titles[order]..(if r.job.walk then " (on foot only)" else "").." • Face the host to join or use /recovery within 90 seconds.")
         elseif order==6 then radio(r,"Dani • You have both copies. Start at blue, read the sign at red, then come back to check the book.")
         elseif order==5 then radio(r,"Ellis • Check the booking and the old damage. The service arch adds distance.")
         elseif order==4 then radio(r,"Dani • Two stops, one car. Read the radio and pick a stop yourself. Simulated solo $1,250 plus $150 by five minutes.")
@@ -458,6 +478,10 @@ function SuncoastShift.new(api,field)
     local function operate(p,r,j,action)
         local function call(verb) return field.act(p.id,{verb,tostring(r.serial),tostring(r.revision)}) end
         local now=api.now()
+        if j.transfer and (action=="repair" or action=="rightcar" or action=="rescue") then
+            return SuncoastRoad.start(r,field,p,action,now)
+        end
+        if j.transfer and action=="refuel" then return T.fill(r,field,p,now,radio,credit) end
         if j.transfer and action=="place" then
             local ok,why=call("ready")
             if not ok then return false,why end
@@ -481,7 +505,7 @@ function SuncoastShift.new(api,field)
         elseif action=="cancel" then
             if not r.object then cancelDraft(r,"Call cancelled. No fee.")
             else
-                r.holding=false;r.holdAt=nil
+                j.work=nil;r.holding=false;r.holdAt=nil
                 change(r,"clearing","Stand down. Park and exit. The host can release the empty car once everyone is on foot nearby.")
             end
         elseif j.order==6 and (j.phase=="nightdesk" or j.phase=="address" or j.phase=="seal" or j.phase=="approach" or j.phase=="signal" or j.phase=="nightback" or j.phase=="debrief") then
@@ -620,7 +644,7 @@ function SuncoastShift.new(api,field)
                 change(r,"search","Mari • File 46. The parent is waiting by the lot. Verify just one car on both screens. Stay on foot.")
                 return true
             end
-            change(r,"search","Mari • One Dominator assigned. Check both screens for duplicates. Use the report cards for plate digits. No passengers on this run.")
+            change(r,"search","Mari • One Dominator assigned. Check both screens for duplicates. Look for the assigned plate at red. No passengers on this run.")
         elseif action=="hint" then helper(r)
         elseif action=="photo" then
             j.cleared=true;credit(j,p.key,"Cleared plate 72")
@@ -722,6 +746,20 @@ function SuncoastShift.new(api,field)
                 return owners.act(p,verb)
             end
             if s.sunday or verb=="sunday" then return sunday.act(p,verb) end
+            if verb=="roadside" then
+                local d=desk(p.key)
+                d.transfer=table.clone(d.transfer)
+                d.transfer.roadside=not d.transfer.roadside
+                d.serial+=1
+                return true
+            end
+            if verb=="fuel" then
+                local d=desk(p.key)
+                d.transfer=table.clone(d.transfer)
+                d.transfer.service=if d.transfer.service then nil else T.stop(p.pos,d.transfer)
+                d.serial+=1
+                return true
+            end
             if verb=="drive" or verb=="story" then
                 local offer=if verb=="drive" then T.offer(p.pos,field.serial) else nil
                 if verb=="drive" and not offer then return false,"No stops 600 m to 4 km away. Move nearer town." end
@@ -750,6 +788,9 @@ function SuncoastShift.new(api,field)
         end
         local r,j=current(p)
         return operate(p,r,j,verb)
+    end
+    function self.serviceResult(p,token,obj,result)
+        return SuncoastRoad.result(field.run,field,p,token,obj,result,api.now(),radio,credit)
     end
     function self.left(p)
         owners.left(p.key)
@@ -789,7 +830,7 @@ function SuncoastShift.new(api,field)
             if j.phase=="invite" and now-j.created>=90 then cancelDraft(r,"Invitation expired. No car was requested.")
             elseif j.transfer then self.publish();return
             else return end
-        elseif j.transfer then T.tick(r,field,now,change,credit,review,finish)
+        elseif j.transfer then T.tick(r,field,now,change,credit,review,finish,radio)
         elseif j.phase=="search" and j.order==1 and now-j.started>=90 and j.hints==0 then helper(r)
         elseif j.phase=="signal" then
             self.publish();return
@@ -826,7 +867,7 @@ function SuncoastShift.new(api,field)
             local o=field.exact()
             if o and field.distance(o.pos,r.bay)>4 then
                 r.stage="live";r.holding=true;r.holdAt=nil;r.holdSample=nil;r.holdOwner=nil
-                j.arrival=nil;change(r,"returning","The car left the bay. Park it inside blue for a fresh four seconds.")
+                j.arrival=nil;j.after=nil;change(r,"returning","The car left the bay. Park it inside blue for a fresh four seconds.")
             end
         elseif j.phase=="clearing" then
             -- Refresh the location and the three-second clearance count.

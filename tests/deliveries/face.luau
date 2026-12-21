@@ -1,9 +1,10 @@
 -- The real City Guide ticket path against the actual delivery server.
 local cards,cues,n,scan={}, {},0,nil
+local quoteCount=0
 local emit,online=net.emit,call
 function net.emit(id,event,x)
     if event=="sunset:street" then cards[id]=x end
-    if event=="coop:cue" then cues[id]=x end
+    if event=="coop:cue" then cues[id]=x;if x.title:find("Courier") then quoteCount+=1 end end
     emit(id,event,x)
 end
 local offline=false
@@ -90,7 +91,13 @@ wait(65);park();wait(5)
 assert(#payments==2 and balances[1]==100+pay and balances[2]==250+pay)
 assert(resultLog[1].id==1 and resultLog[2].id==1 and not marks[2])
 tap(1,ok);assert(not row(1,"Check next") and #payments==2)
-wait(31);pick(2,"Check next");assert(row(1,"Take delivery"))
+local prior=quoteCount
+people[2].car={driver=true,object=400};wait(31)
+assert(not row(1,"Take delivery") and quoteCount==prior)
+people[2].car=false;star=2;assert(not row(1,"Take delivery") and quoteCount==prior);star=nil
+assert(row(1,"Take delivery") and row(2,"Review delivery") and not row(1,"Check next"))
+assert(quoteCount==prior+2 and cues[1].line==cues[2].line and not marks[1] and not marks[2])
+tap(1,ok);assert(not marks[1] and #payments==2,"old ticket must not accept a new offer")
 old=assert(row(1,"Take delivery"));leave(people[2]);tap(1,old)
 fresh();assert(#payments==2)
 print("PASS: nearby courier crew, private identical quote, stale joins, movement, menu, wanted, leader, two holds, pay once and next quote")

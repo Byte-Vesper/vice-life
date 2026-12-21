@@ -150,6 +150,9 @@ local function claim(id)
 end
 local function payout(c,r)
     stop(c,nil)
+    -- The next ordinary route can be quoted once both players meet again.
+    -- No GPS or job changes until the leader deliberately takes the offer.
+    c.nextQuote=not r.field
     for _,key in c.keys do
         local parts=receipts[key] and receipts[key].parts
         if r.field then parts=(parts or 0)+1 end
@@ -279,7 +282,7 @@ local function start(c,src,partsOffer)
     local pickup,destination=offer.from,offer.to
     serial+=1;save(nil)
     if blocked then return end
-    c.previousPickup=pickup;c.offer=nil
+    c.previousPickup=pickup;c.offer=nil;c.nextQuote=nil
     c.run={id=serial,from=pickup,to=destination,stage="pickup",pay=offer.pay,cargo=offer.cargo,
         expires=now()+COOP.pickup_time,held=nil,arrived=-1,zone=a.zone}
     if partsOffer then return yard.begin(c) end
@@ -388,7 +391,8 @@ if provide then
         if record and not record.street then record.street=random.token(16) end
         return {verb=verb,label=label,stamp=if record then record.street else "free"}
     end
-    local function street(p,q)
+    local quote
+    local function street(p,q,preview)
         if not ready or not standing(p) or not standing(q) or p.key==q.key
             or (p.pos.x-q.pos.x)^2+(p.pos.y-q.pos.y)^2+(p.pos.z-q.pos.z)^2>16 then return end
         local c=crews[member[p.id]]
@@ -403,12 +407,16 @@ if provide then
             return
         end
         if c.run or not valid(c) or member[q.id]~=c.leader or not available(c) then return end
+        if preview and c.nextQuote then
+            c.nextQuote=nil
+            quote(c)
+        end
         if not c.offer then return option("plan","Check next delivery",c) end
         local lead=c.leader==p.id
         return option(if lead then "start" else "read",
             (if lead then "Take delivery" else "Review delivery").." · $"..c.offer.pay.." each",c.offer)
     end
-    local function quote(c)
+    quote=function(c)
         if not c or c.run then return end
         if not available(c) then
             for _,id in c.ids do cue(id,"Crew ready","Check your receipt or wait for the next run.") end
@@ -423,7 +431,7 @@ if provide then
     end
     provide("street_delivery",function(id,other,verb,stamp)
         local p,q=player(id),player(other)
-        local row=street(p,q)
+        local row=street(p,q,verb==nil)
         if verb==nil then return row end
         if not row or row.verb~=verb or row.stamp~=stamp then return false end
         if verb=="invite" then

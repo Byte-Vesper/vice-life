@@ -6,13 +6,88 @@ const search=el('search');
 let pendingKey=null;
 let session=0,canType=false,keypadOpen=false;
 function focusSearch(){search.focus({preventScroll:true});}
+// Only a price lookup can be delayed or repeated. A confirmation is sent
+// exactly once, by the separate commit handler, and never by this clock.
+let reviewItem=null, clockId=null, lastLookup=-Infinity;
+const quoteGap=650, replyLimit=8000;
+function stopClock(){
+  if(clockId!==null)clearInterval(clockId);
+  clockId=null;
+  el('offer-window').hidden=true;el('changed-price').hidden=true;
+}
+function clearReview(){
+  stopClock();reviewItem=null;offer=null;awaitingOffer=0;
+  el('review-status').hidden=true;
+  el('renew').hidden=true;
+}
+function quoteFailure(text,retry=true){
+  stopClock();offer=null;awaitingOffer=0;
+  el('breakdown').hidden=true;
+  el('confirm-info').textContent=text;
+  el('commit').disabled=true;
+  el('commit').hidden=retry;
+  el('commit').textContent='Unavailable';
+  el('renew').hidden=!retry;
+  if(document.activeElement===el('commit'))el('cancel').focus();
+}
+function updateOffer(){
+  if(!reviewItem||submitting||el('confirm').hidden||el('panel').hidden)return stopClock();
+  const now=performance.now();
+  if(offer){
+    const left=reviewItem.until-now;
+    if(left<=0)return quoteFailure('Offer expired. Get a fresh price to continue. No trade was sent.');
+    el('offer-time').textContent=Math.ceil(left/1000)+'s left';
+    el('offer-window').setAttribute('data-urgent',String(left<=5000));
+    el('offer-fill').style.transform='scaleX('+Math.min(1,left/reviewItem.duration)+')';
+    return;
+  }
+  if(!awaitingOffer)return stopClock();
+  if(reviewItem.sentAt!=null){
+    if(now-reviewItem.sentAt>=replyLimit)quoteFailure('The price didn’t arrive. Request it again when you’re ready.');
+    return;
+  }
+  if(now-reviewItem.openedAt>=replyLimit)return quoteFailure('The price request timed out. No trade was sent.');
+  // Leave room for the server’s 500 ms per-player quote limit.
+  if(now-lastLookup<quoteGap)return;
+  lastLookup=reviewItem.sentAt=now;
+  const request=awaitingOffer,id=session;
+  post('quote',{action:reviewItem.action,name:reviewItem.name,request,session:id}).then(reply=>{
+    if(!reply?.ok)throw Error('Offer unavailable');
+  }).catch(()=>{
+    if(session===id&&request===awaitingOffer)quoteFailure('Couldn’t load this price. No trade was sent.');
+  });
+}
+function requestOffer(){
+  if(!reviewItem||awaitingOffer||submitting||offer||el('confirm').hidden||el('panel').hidden)return;
+  stopClock();
+  awaitingOffer=++requestSerial;
+  reviewItem.openedAt=performance.now();reviewItem.sentAt=null;
+  el('renew').hidden=true;el('review-status').hidden=true;
+  el('breakdown').hidden=true;
+  el('confirm-title').textContent=reviewItem.name;
+  el('confirm-info').textContent='Checking the current price and your garage…';
+  el('commit').hidden=false;el('commit').disabled=true;el('commit').textContent='Waiting for offer…';
+  el('cancel').focus();
+  clockId=setInterval(updateOffer,200);
+  updateOffer();
+}
+el('renew').onclick=()=>{if(!el('renew').hidden)requestOffer();};
+el('review-status').onclick=()=>{
+  if(!submitting||el('confirm').hidden||el('review-status').hidden)return;
+  const current=submittedOffer;
+  post('status').then(r=>{if(!r?.ok)throw Error('Status unavailable');}).catch(()=>{
+    if(submitting&&current===submittedOffer)el('confirm-info').textContent='Status unavailable. Check again shortly. No second trade was sent.';
+  });
+};
 function hidePanel(){
+  clearReview();
   offer=null;submittedOffer=null;awaitingOffer=0;submitting=false;
   pendingKey=null;canType=false;keypadOpen=false;
   window.SixMPad?.dismiss?.(false,false);
   el('panel').hidden=true;el('confirm').hidden=true;
 }
 function openPanel({query,session:id,canType:enabled}){
+  clearReview();
   offer=null;submittedOffer=null;awaitingOffer=0;submitting=false;
   session=id;canType=enabled===true;keypadOpen=false;
   state=null;pendingKey=null;
@@ -23,7 +98,9 @@ function openPanel({query,session:id,canType:enabled}){
   el('matches').textContent='';el('empty').hidden=true;el('location').textContent='Finding the nearest dealer…';syncTools();
   search.value=typeof query==='string'?query.slice(0,80):'';
   el('keyboard').hidden=typeof window.SixMPad?.openKeyboard!=='function';
-  render();focusSearch();requestTyping(true);
+  render();
+  if(search.value)el('buy-tab').focus();
+  else {focusSearch();requestTyping(true);}
 }
 const post=async(name,payload={})=>{
   const response=await fetch(`https://${GetParentResourceName()}/${name}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -80,7 +157,9 @@ function render(){
   el('balance').textContent=money(state.cash);el('garage').textContent=`${state.owned.length} / 10`;
   const selling=inventory==='sell';
   const rows=[...(selling?state.owned:state.cars)];
+  const query=search.value.toLowerCase();
   if(sortPrice)rows.sort((a,b)=>a.price-b.price);
+  else if(query)rows.sort((a,b)=>Number(b.name.toLowerCase()===query)-Number(a.name.toLowerCase()===query));
   for(const car of rows){
     if(!selling&&affordable&&car.price>state.cash)continue;
     if(el('category').value&&car.category!==el('category').value)continue;
@@ -98,16 +177,9 @@ function render(){
     button.disabled=submitting||state.purchaseEnabled!==true||!!(state.trade&&state.trade.status!=='committed');
     button.onclick=()=>{
       if(button.disabled||el('panel').hidden||!el('confirm').hidden||submitting)return;
-      el('breakdown').hidden=true;
-      offer=null;awaitingOffer=++requestSerial;
-      el('confirm-title').textContent=car.name;
-      el('confirm-info').textContent='Checking the current price and your garage…';
-      el('commit').disabled=true;el('commit').textContent='Waiting for offer…';
-      el('confirm').hidden=false;el('cancel').focus();requestTyping(false);
-      const request=awaitingOffer,id=session;
-      post('quote',{action:selling?'sell':'buy',name:car.name,request,session:id}).then(reply=>{
-        if(!reply?.ok)throw Error('Offer unavailable');
-      }).catch(()=>{if(session===id&&awaitingOffer===request)el('confirm-info').textContent='Could not load the offer. Go back and select the vehicle again.';});
+      reviewItem={action:selling?'sell':'buy',name:car.name,scroll:el('results').scrollTop};
+      el('confirm').hidden=false;requestTyping(false);
+      requestOffer();
     };
     card.append(title,cat,price,button);list.append(card);
   }
@@ -127,22 +199,30 @@ function render(){
     message(text);
     if(!el('confirm').hidden&&!offer&&el('commit').textContent==='Checking trade…'){
       el('confirm-info').textContent=text;el('commit').disabled=true;
-      if(t.status==='committed')el('commit').textContent='Saved';
+      if(t.status==='committed'){
+        el('commit').textContent='Saved';el('review-status').hidden=true;
+      }
     }
   }
   if(state.notice){
     message(state.notice);
-    if(!state.trade&&!el('confirm').hidden&&!offer){el('confirm-info').textContent=state.notice;el('commit').disabled=true;}
+    if(!state.trade&&!el('confirm').hidden&&!offer&&!awaitingOffer&&el('renew').hidden){el('confirm-info').textContent=state.notice;el('commit').disabled=true;}
   }
   if(state.purchaseEnabled!==true)message('Trading is unavailable while your wallet, garage or receipt storage is checked.');
 }
 function apply(next){
   state=next;
+  if(reviewItem&&(offer||awaitingOffer)&&(state?.purchaseEnabled===false||state?.error||(state?.trade&&state.trade.status!=='committed'))){
+    quoteFailure('Trading is on hold. Go back and check your last trade before reviewing another price.',false);
+  }
   if(state&&!state.error){
     // Empty Luau tables can arrive as objects rather than JSON arrays.
     if(state.owned&&typeof state.owned==='object'&&!Array.isArray(state.owned)&&Object.keys(state.owned).length===0)state.owned=[];
     if(state.cars&&typeof state.cars==='object'&&!Array.isArray(state.cars)&&Object.keys(state.cars).length===0)state.cars=[];
-    if(!Array.isArray(state.cars)||!Array.isArray(state.owned)||typeof state.cash!=='number')state={error:'The server returned an invalid catalog. Refresh to retry.'};
+    if(!Array.isArray(state.cars)||!Array.isArray(state.owned)||typeof state.cash!=='number'){
+      state={error:'The server returned an invalid catalog. Refresh to retry.'};
+      if(offer||awaitingOffer)quoteFailure(state.error,false);
+    }
   }
   // A late catalog response may still describe the last saved trade.
   if(submittedOffer&&state?.trade?.status==='committed'){
@@ -152,7 +232,8 @@ function apply(next){
     }
   }
   if(state?.trade?.status==='committed'||(!state?.trade&&state?.notice&&!state.waiting)){
-    submitting=false;submittedOffer=null;
+    if(document.activeElement===el('review-status'))el('cancel').focus();
+    submitting=false;submittedOffer=null;el('review-status').hidden=true;
   }
   const category=el('category'),old=category.value;category.replaceChildren(new Option('All vehicles',''));
   const rows=state&&!state.error?(inventory==='sell'?state.owned:state.cars):[];
@@ -160,7 +241,20 @@ function apply(next){
   category.value=old;render();
 }
 function close(){hidePanel();post('close').catch(()=>message('Could not release focus. Press Ctrl+Shift+F8.'));}
-el('close').onclick=close;el('cancel').onclick=()=>{offer=null;awaitingOffer=0;el('confirm').hidden=true;focusSearch();requestTyping(true);};
+el('close').onclick=close;
+el('cancel').onclick=()=>{
+  const last=reviewItem;
+  clearReview();el('confirm').hidden=true;
+  if(last){
+    const rows=[...el('cars').children];
+    const item=rows.find(card=>card.children[0].textContent===last.name);
+    const button=item?.children[3];
+    el('results').scrollTop=last.scroll;
+    if(button&&!button.disabled){button.focus({preventScroll:true});return;}
+    if(submitting){el('check-status').focus();return;}
+  }
+  focusSearch();requestTyping(true);
+};
 function switchInventory(tab){
   if(inventory===tab||!el('confirm').hidden)return;
   inventory=tab;el('category').value='';search.value='';syncTools();apply(state);
@@ -172,13 +266,19 @@ el('sort').onclick=()=>{sortPrice=!sortPrice;syncTools();render();};
 el('check-status').onclick=()=>post('status').catch(()=>message('Status unavailable. Your trade will not be resubmitted. Try again shortly.'));
 el('commit').onclick=()=>{
   if(!offer||submitting||el('commit').disabled||el('confirm').hidden)return;
+  // Recheck on click even if the browser was in the background.
+  updateOffer();
+  if(!offer)return;
+  stopClock();el('review-status').hidden=false;el('commit').hidden=true;
+  el('cancel').focus();
   const quote=offer.id;submittedOffer=offer;offer=null;submitting=true;el('commit').disabled=true;
   // Never use the previous saved receipt to acknowledge this submission.
   state={...state,trade:null,notice:null};
   el('breakdown').hidden=true;el('commit').textContent='Checking trade…';el('confirm-info').textContent='Submitting once. Waiting for a saved receipt…';
   post('confirm',{quote,session}).then(reply=>{if(!reply?.ok)throw Error('Not acknowledged');}).catch(()=>{
-    message('The result is uncertain. Use Check trade; do not submit another purchase.');
-    el('confirm-info').textContent='The result is uncertain. Close this dialog and use Check trade.';
+    if(!submitting||quote!==submittedOffer?.id)return;
+    message('The result is uncertain. Use Check trade. Do not submit another purchase.');
+    el('confirm-info').textContent='The result is uncertain. Use Check trade to look for a saved receipt.';
   });
   render();
 };
@@ -214,7 +314,7 @@ el('keyboard').onclick=()=>{
 search.onfocus=()=>{
   if(keypadOpen){keypadOpen=false;requestTyping(true);}
 };
-el('refresh').onclick=()=>{offer=null;awaitingOffer=0;el('confirm').hidden=true;message('Refreshing…');post('refresh').catch(()=>message('Refresh failed. Try again.'));};
+el('refresh').onclick=()=>{if(!el('confirm').hidden)return;clearReview();message('Refreshing…');post('refresh').catch(()=>message('Refresh failed. Try again.'));};
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!el('panel').hidden){e.preventDefault();back();}});
 window.addEventListener('message',({data})=>{
   if(data?.type==='dealer-close')hidePanel();
@@ -224,11 +324,26 @@ window.addEventListener('message',({data})=>{
   if(data?.type==='dealer-quote'){
     const reply=data.data;
     if(!awaitingOffer||el('panel').hidden||el('confirm').hidden||reply?.session!==session||reply.request!==awaitingOffer||submitting)return;
-    offer=null;el('commit').disabled=true;
-    if(reply.error){el('confirm-info').textContent=reply.error;el('commit').textContent='Unavailable';return;}
+    if(!reviewItem||reviewItem.sentAt==null)return;
+    if(performance.now()-reviewItem.sentAt>=replyLimit)return updateOffer();
+    if(reply.error)return quoteFailure(reply.error,false);
     const q=reply.quote;
-    if(!q||typeof q.id!=='string'||!['buy','sell'].includes(q.action)||typeof q.amount!=='number'||q.amount<0||typeof q.name!=='string')return;
+    if(!q||typeof q.id!=='string'||!q.id||q.action!==reviewItem.action||!Number.isFinite(q.amount)||q.amount<0||
+       q.name!==reviewItem.name||!Number.isFinite(q.cash))return quoteFailure('Couldn’t verify the offer. Check the price again.');
+    const seconds=q.seconds??30;
+    if(!Number.isFinite(seconds)||seconds<=0)return quoteFailure('This offer is no longer available.');
+    // Start at request time so network delay never extends the quoted lifetime.
+    reviewItem.duration=Math.min(30,seconds)*1000;
+    reviewItem.until=reviewItem.sentAt+reviewItem.duration;
     offer=q;awaitingOffer=0;el('confirm-title').textContent=q.name;
+    el('offer-window').hidden=false;
+    updateOffer();
+    if(!offer)return;
+    if(reviewItem.lastPrice!=null&&reviewItem.lastPrice!==q.amount){
+      el('changed-price').textContent=(q.action==='sell'?'Sale proceeds':'Price')+' changed from '+money(reviewItem.lastPrice)+' to '+money(q.amount)+'.';
+      el('changed-price').hidden=false;
+    }
+    reviewItem.lastPrice=q.amount;
     if(Number.isFinite(q.cash)){
       el('breakdown').hidden=false;
       el('cost-label').textContent=q.action==='sell'?'Sale proceeds':'Purchase price';

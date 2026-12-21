@@ -55,6 +55,18 @@ function crew(s){
     if(s.phase==='survey'&&!s.transfer)put(part,'em',m.ready?'✓ Ready':'Awaiting approval',m.ready?'ready':'');
   }
 }
+function inspection(v){
+  const el=block('Ellis’s inspection  /  Driver report');
+  const tag=put(el,'div','','fleet-tag');
+  put(tag,'span',v.seen?'Plate read':'Assigned plate');put(tag,'strong',v.plate,'plate');
+  const pct=n=>Number.isInteger(n)?n+'%':'—';
+  line(el,'Body · Pickup → return',pct(v.before)+' → '+pct(v.after));
+  if(Number.isInteger(v.windows)&&Number.isInteger(v.doors)){
+    line(el,'New damage','Windows '+v.windows+'  ·  Doors '+v.doors);
+  }else put(el,'p','Incomplete readings. No damage comparison.');
+  if(v.station)line(el,'Company fill',v.station);
+  put(el,'p','For reference only. Condition never changes the fee.','fine-print');
+}
 function slip(r){
   const inquiry=r.order===3;
   const tracking=r.order===4;
@@ -89,6 +101,7 @@ function slip(r){
   if(r.order===5)put(el,'p',(r.route==='Wide'?'Service arch verified':'Courtyard exit')+' · Inspection '+time(r.search));
   else if(!r.transfer && !inquiry && r.order!==6)put(el,'p',r.route+'  ·  Search '+time(r.search)+'  ·  '+r.hints+' hints'+(r.bend?'  ·  Bend stamped':''));
   put(el,'p','Company rep only. No wallet or Online XP changes.');
+  if(r.vehicle)inspection(r.vehicle);
 }
 function keepsake(s){
   if(!s.drawing)return;
@@ -545,36 +558,47 @@ const slipTitle=r=>r.transfer?'Transfer · '+r.transfer:orderTitle(r.order);
 function roadCard(parent,s){
   const d=s.transfer;
   const heading={invite:'Invite',survey:'Pickup',boarding:'Collect',returning:'Deliver',returned:'Handoff',review:'Stop · Review',clearing:'Cancelled',filing:'Filing'};
-  const step=heading[s.phase]||'Transfer';
+  const step=s.work?'Roadside help':s.roadside?'Out of fuel':s.fuelStop?'Fuel stop · 1/2':s.phase==='returning'&&d.service?'Deliver · 2/2':heading[s.phase]||'Transfer';
   const h=put(parent,'div','','hudhead');
   put(h,'span','Suncoast  /  '+step);
   put(h,'b',s.role==='spotter'?'Escort':'Driver');
   const target=put(parent,'div','','road-target');
   const pickup=['survey','boarding','invite'].includes(s.phase);
-  put(target,'strong',pickup?'Dominator'+(s.object?' #'+s.object:''):d.name);
+  put(target,'strong',pickup?'Dominator'+(s.object?' #'+s.object:''):s.fuelStop?d.service.name:d.name);
   if(s.distance!=null)put(target,'b',metresText(s.distance));
+  if(s.vehicle){
+    const tag=put(parent,'div','','fleet-tag');
+    put(tag,'strong',s.vehicle.plate,'plate');
+    if(s.fuelStop)put(tag,'span','Then '+d.name);
+    else if(s.vehicle.before!=null)put(tag,'span','Pickup '+s.vehicle.before+'%'+(s.vehicle.after!=null?'  →  '+s.vehicle.after+'%':''));
+    else if(s.phase==='boarding')put(tag,'span','Assigned plate');
+    if(Number.isInteger(s.vehicle.tank))put(tag,'b','Fuel '+s.vehicle.tank+'%','gauge');
+  }
   put(parent,'p',s.objective,'road-cue');
   if(s.duration){ // Only show progress while all required checks pass.
     const bar=put(parent,'progress');bar.max=s.duration;bar.value=s.hold||0;
-    put(parent,'p',(s.phase==='returned'?'Handoff':'Parking')+' · '+Math.max(0,s.duration-(s.hold||0))+'s');
+    put(parent,'p',(s.work?'Service':s.fuelStop?'At the pump':s.phase==='returned'?'Handoff':'Parking')+' · '+Math.max(0,s.duration-(s.hold||0))+'s');
   }
-  if(parent===hud&&s.phase==='survey'&&s.lead)put(parent,'p','/recovery  ·  Place Dominator','remember');
-  if(parent===hud&&s.phase==='invite'&&!s.lead)put(parent,'p','/recovery  ·  Join as escort','remember');
+  if(parent===hud&&s.roadside&&!s.work)put(parent,'p','Left Alt or LB + Y  ·  Face the car','remember');
+  if(parent===hud&&s.phase==='survey'&&s.lead)put(parent,'p','Face red from 8–10 m  ·  Place Dominator','remember');
+  if(parent===hud&&s.phase==='invite'&&!s.lead)put(parent,'p','Face the driver  ·  Join as escort','remember');
   if(s.elapsed!=null){
     put(parent,'p',(s.phase==='returned'?'Parked at '+time(s.elapsed):s.elapsed<=300?'Rush bonus · '+time(300-s.elapsed)+' left':'Base fee · No time limit')+'  ·  #'+s.object,'road-time');
   }
 }
 function transferSheet(s){
   const d=s.transfer,home=s.phase==='board';
-  $('order').textContent='Vehicle transfer';
+  $('order').textContent=d.roadside?'Roadside call':'Vehicle transfer';
   $('tier').textContent='1–2 crew';
   $('title').textContent=d.name;
-  $('vehicle').textContent='Dominator  ·  '+metresText(d.metres)+' direct';
+  $('vehicle').textContent='Dominator  ·  '+(d.service?metresText(d.service.first+d.service.remaining)+' via fuel stop':metresText(d.metres)+' direct');
   if(!home)crew(s);
   if(home||s.phase==='invite'){
     const brief=put(details,'section','','brief');
-    caption(brief,'Door to door','Automatic handoff');
-    put(brief,'p','Drive to the pin, park for 4 seconds and get out.','strong');
+    caption(brief,d.service?'Via '+d.service.name:'Door to door','Automatic handoff');
+    if(d.roadside)put(brief,'p','Empty tank. Both stand by the hood. The escort supplies fuel before the driver sets off. Solo drivers handle both jobs.','remember');
+    if(d.service)put(brief,'p','Start with a quarter tank. Park at the first pin and tap the horn when prompted. Company fuel is included.','remember');
+    put(brief,'p',d.service?'At the second pin, park for 4 seconds and get out.':'Drive to the pin, park for 4 seconds and get out.','strong');
     put(brief,'p','One driver in the Dominator. The escort follows in a separate car and meets you at the drop.');
     const pay=put(brief,'div','','account-pair');
     amount(pay,'Each in a pair','$625 – $700','mint');
@@ -688,17 +712,17 @@ function renderDetails(s){
   if(phase==='favor')checklist(s);
   if(second && (phase==='search'||phase==='identified')){
     const b=block('Family pickup  /  Assigned #'+s.object);
-    line(b,'Case file','• 46');
-    put(b,'p',phase==='identified'?'Box returned. Left door dent on file. Sign beside the empty car when you’re ready.':'Use the file number. The rendered plate may differ. Keep the car empty.','strong');
+    line(b,'Assigned plate',s.vehicle?.plate||'• 46');
+    put(b,'p',phase==='identified'?'Box returned. Left door dent on file. Sign beside the empty car when you’re ready.':'Look for plate ending 46. Keep the car empty.','strong');
   }
   if(s.order===1 && (phase==='search'||phase==='identified')){
     const b=block('Case file  /  Assigned #'+s.object);
     const pair=put(b,'div','','line');
-    put(pair,'span','Order ends in');put(pair,'strong','• 27','plate');
+    put(pair,'span',s.vehicle?'Assigned plate':'Order ends in');put(pair,'strong',s.vehicle?.plate||'• 27','plate');
     if(s.cleared)put(b,'p','A  /  Painted plane · 72 · Cleared');
     else if(phase==='search')put(b,'p','A  /  Painted plane · Check the sighting report');
     put(b,'p',phase==='identified'?'B  /  Rear lot · 27 · Confirmed':'B  /  Rear lot · Read the slip beside the car');
-    put(b,'p','Use these file digits. The physical paint and plate may differ.');
+    put(b,'p','Look for 27 on the car. Use the file if the plate is unreadable.');
     if(s.hint)put(b,'p','Mari’s tip · The plane report has the digits reversed.');
     if(phase==='identified')put(b,'p','Left door already dented. Condition unscored. One driver only. Signing starts the five-minute clock.','strong');
   }
@@ -748,6 +772,8 @@ function pressButton(area,a,s,style,label){
 function dispatchMenu(s,items){
   const byId=id=>items.find(a=>a.id===id);
   if(s.transfer){
+    if(byId('roadside'))pressButton(routes,byId('roadside'),s,'road-start fuel-choice',byId('roadside').label);
+    if(byId('fuel'))pressButton(routes,byId('fuel'),s,'road-start fuel-choice',byId('fuel').label);
     if(byId('story'))pressButton(routes,byId('story'),s,'shortcut','← Story calls');
     pressButton(routes,byId('locker'),s,'shortcut','Locker');
     return items.filter(a=>a.id==='solo'||a.id.startsWith('pair_'));
@@ -850,6 +876,7 @@ function render(){
     const h=put(hud,'div','', 'hudhead');
     put(h,'span','Suncoast  /  00'+(s.order||1));put(h,'b',s.role||'Crew');
     put(hud,'div',s.objective,'strong');
+    if(s.vehicle && !s.runSheet)put(hud,'p',s.vehicle.plate+(s.vehicle.before!=null?'  ·  Pickup '+s.vehicle.before+'%':''),'remember');
     if(s.walk)put(hud,'p','Walk-through · On foot only','remember');
     if(s.night)put(hud,'p',s.night.line,'nightClue');
     if(s.valet)put(hud,'p',s.valet.hotel+' · '+s.valet.time+' · '+(s.valet.note||s.valet.gate||s.valet.guest));

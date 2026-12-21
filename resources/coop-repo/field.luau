@@ -1,6 +1,35 @@
 -- Explicit vehicle custody lab. Separate from paper receipts and never pays money.
 -- API reads are cooperative-game claims, not authoritative vehicle condition proof.
 SuncoastField={}
+-- The plate is a visual cue only. The shared object and crew still control custody.
+local function fleetProps(r)
+    local j=r.job
+    if not j then return nil end
+    local suffix=if j.order==1 then 27 elseif j.order==2 then 46 else j.order
+    j.assignedPlate=j.plate or string.format("SC%03d %02d",r.serial%1000,suffix)
+    local props={plate=j.assignedPlate}
+    if j.transfer and j.transfer.roadside then props.fuel=0
+    elseif j.transfer and j.transfer.service then props.fuel=0.25 end
+    return props
+end
+local function whole(v,limit)
+    return type(v)=="number" and v>=0 and v<=limit and v%1==0
+end
+-- Only copy the small, optional display fields. Legacy slips need no migration.
+function SuncoastField.report(v)
+    if type(v)~="table" or type(v.plate)~="string" or #v.plate>8 or not v.plate:match("^[A-Z0-9 ]+$") then return nil end
+    local report={plate=v.plate,seen=v.seen==true}
+    for _,k in {"before","after"} do
+        if whole(v[k],100) then report[k]=v[k] end
+    end
+    if report.before and report.after then
+        for _,k in {"windows","doors"} do
+            if whole(v[k],8) then report[k]=v[k] end
+        end
+    end
+    if type(v.station)=="string" and SuncoastTransfer.valid(v.station) then report.station=v.station end
+    return report
+end
 function SuncoastField.new(api)
     local self={run=nil,serial=0}
     local MODEL="01a1ae9ab2380f78" -- Dominator, build 196 public vehicle catalog.
@@ -99,6 +128,47 @@ function SuncoastField.new(api)
     self.distance=distance
     self.safeFoot=safeFoot
     self.stopped=stopped
+    self.canFill=type(api.fill)=="function"
+    self.fill=api.fill
+    function self.vehicle(r)
+        local j=r.job
+        if not j.assignedPlate or not r.object then return nil end
+        local v={plate=j.assignedPlate,seen=j.plateSeen==true}
+        if j.serviced then v.station=j.transfer.service.name end
+        if j.before then v.before=j.before.body end
+        if j.after then v.after=j.after.body end
+        if j.before and j.after then
+            -- Some models report absent windows as broken from the factory.
+            local bits=bit32.band(j.after.parts,bit32.bnot(j.before.parts))
+            v.windows=0;v.doors=0
+            for i=0,7 do
+                v.windows+=bit32.extract(bits,i)
+                v.doors+=bit32.extract(bits,i+8)
+            end
+        end
+        return v
+    end
+    -- Only the assigned driver can supply both observations. Reports never
+    -- influence release, vehicle identity, the rush clock, fees or reputation.
+    function self.reading(p,serial,id,slot,body,parts,plate)
+        local r=self.run
+        if not p or not r or not r.job or r.serial~=serial or not id or r.object~=id or p.zone~=0 then return false end
+        local m=member(p.key)
+        local j=r.job
+        if not m or m.role~="driver" or (slot~="before" and slot~="after") or j[slot] or not j.assignedPlate then return false end
+        if type(body)~="number" or not (body>=0 and body<=1) or not whole(parts,65535) then return false end
+        if plate~=nil and (type(plate)~="string" or #plate>8 or plate:gsub(" ","")~=j.assignedPlate:gsub(" ","")) then return false end
+        local o=exact()
+        if not o or type(o.quiet)~="number" or not (o.quiet>=0 and o.quiet<=2) or not point(p.pos)
+            or distance(p.pos,o.pos)>12 or not stopped(p) then return false end
+        if p.car~=false and (not p.car or p.car.object~=id or not p.car.driver) then return false end
+        if slot=="before" then
+            if r.stage~="live" or j.phase=="clearing" or j.phase=="review" or j.picked or not r.target or distance(o.pos,r.target)>12 then return false end
+        elseif r.stage~="returned" or j.phase~="returned" or not atBay(r,o.pos) then return false end
+        j[slot]={body=math.floor(body*100+0.5),parts=parts}
+        if plate then j.plateSeen=true end
+        return true
+    end
     self.point=point
     self.players=api.players
     self.clearance=clearance
@@ -200,7 +270,7 @@ function SuncoastField.new(api)
                 return false,reason.." Use /suncoastfield check."
             end
             r.spawnAttempted=true;r.stage="spawning"
-            local ok,id=pcall(api.spawn,src,modelFor(r),{handoff=true,at={r.target.x,r.target.y,r.target.z},heading=r.target.heading})
+            local ok,id=pcall(api.spawn,src,modelFor(r),{handoff=true,at={r.target.x,r.target.y,r.target.z},heading=r.target.heading,props=fleetProps(r)})
             if not ok or type(id)~="number" then r.stage="needs review";return false,"Spawn was not confirmed. No automatic retry. Close this test only after accounting for any car." end
             r.object=id;r.stage="live"
             say("Assigned Dominator object "..id..". Confirm one copy on each PC. Text identity is this object ID, not its paint or plate. Use inspect on foot beside it.")
@@ -273,7 +343,8 @@ function SuncoastField.new(api)
         if r.job and (r.job.order>=4 or r.job.transfer) and (o.riders~=1 or member(driver.key).role~="driver") then
             r.holdAt=nil;r.holdOwner=nil;r.holdSample=nil;return
         end
-        if r.job and r.job.transfer and at-r.job.picked<r.job.transfer.metres/70 then
+        if r.job and r.job.transfer and (at-r.job.picked<r.job.transfer.metres/70
+            or (r.job.transfer.service and (not r.job.serviced or at-r.job.serviced<r.job.transfer.service.remaining/70))) then
             r.holdAt=nil;r.holdOwner=nil;r.holdSample=nil;return
         end
         if not r.holdSample or at-r.holdSample>2 then r.holdAt=at;r.holdOwner=driver.key end

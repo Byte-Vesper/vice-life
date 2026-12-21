@@ -1,5 +1,11 @@
 # Where Vice Life is going
 
+**Alpha 27** · [Pick me up](PICKUP-TEST.md) connects two off-duty partners through one curbside pickup. Confirm the driver sees the correct route when both seats register, and that cancelling leaves other GPS pins alone.
+
+**Alphas 24–26** · Try [roadside service](ROADSIDE-TEST.md), a [shared getaway](CREW-TEST.md) and [coffee together](BREAK-TEST.md). Verify handoffs, game controls and visible props on two PCs.
+
+**Alphas 21–23** · Check [dealership offers](MENU-REVIEW.md), [parts pickups](YARD-TEST.md), [fuel stops and wallet readings](FLEET-TEST.md). Keep the Online and game wallets separate.
+
 **Alpha 20 and 19** · Face a friend to start a courier run or an evening out. Both use the interaction list. The game handles ordinary shop robberies. [Try these controls together](STREET-TEST.md).
 
 **Alpha 18** · The One Pin Club lets a shared miss lead to a later outing and a private booth souvenir. [Two visits together](SUNSET-TEST.md).
@@ -21,6 +27,8 @@
 We want a small group of friends to build a life together. The long-term goal is a persistent world for one to four players, where buying a first car together matters as much as a big night out. The first alpha concentrates on a pair.
 
 ## Alpha playtest
+
+For the current build, start with the [pickup and coffee run](PICKUP-TEST.md). Earlier campaigns can be checked separately.
 
 **Alpha 8** adds [The Family Offer](PLAYTEST.md). Test one paper closing and the first three jobs in a pair. Optional checks cover the branch hold, saved first leg, solo fallback and guest privacy. A later milestone can add rival quotations and client references. Real transfers require a confirmed all-or-nothing transaction for every payer and the title.
 

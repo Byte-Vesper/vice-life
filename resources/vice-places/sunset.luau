@@ -448,7 +448,14 @@ function SecondSunset(api)
         SunsetStreet({
             ready=function() return store and store.ready() end,
             watching=function(id) return watching[id]~=nil end,
-            foot=api.foot,dist=api.dist,view=choices,
+            bindActivity=api.bindActivity,social=api.social,meetup=api.meetup,foot=api.foot,dist=api.dist,view=choices,free=api.free,point=api.point,tell=api.tell,
+            busy=function(p)
+                if current(p.key) then return true end
+                local c=crew(p)
+                if c and c.busy then return true end
+                local ok,busy=pcall(call,"coop-repo","suncoast_active",p.id)
+                return ok and busy==true
+            end,
             friend=function(p)
                 local s=current(p.key)
                 if s then

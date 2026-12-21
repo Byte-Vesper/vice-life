@@ -18,7 +18,7 @@ local function press(id,verb)
 end
 local function invite()
     for _,v in boards[1].actions do
-        if v.label=="Invite Riley" then press(1,v.id);press(2,"accept");return end
+        if v.label=="Invite Riley" then press(1,v.id);assert(boards[2].inviter==1);press(2,"accept");return end
     end
     error("no invitation")
 end

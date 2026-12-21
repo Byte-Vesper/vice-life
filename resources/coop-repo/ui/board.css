@@ -387,3 +387,9 @@ h2{margin:.4rem 0;font-size:1.38rem;letter-spacing:-.03em;line-height:1.14}
 #hud .road-cue{font-size:.97rem;color:#e6f1e9;line-height:1.36;margin:.42rem 0 0}
 .road-time{font-variant-numeric:tabular-nums}
 .road-trip progress,.block progress{width:100%;accent-color:var(--sea)}
+#routes:has(.fuel-choice){grid-template-columns:1fr 1fr}
+.fleet-tag{display:flex;align-items:center;gap:.65rem;color:var(--faint);font-size:.9rem;margin:.45rem 0}
+.block>.fleet-tag{justify-content:space-between}
+.fleet-tag .plate{white-space:pre;flex-shrink:0;font:700 1rem/1.2 Consolas,monospace;letter-spacing:.085em;background:#fff1ce;color:var(--ink);border:1px solid #c9af7d;border-radius:.27rem;padding:.14rem .46rem}
+.road-trip .fleet-tag{margin-bottom:.15rem}
+.fleet-tag .gauge{margin-left:auto;color:var(--sea);white-space:nowrap;font-variant-numeric:tabular-nums}

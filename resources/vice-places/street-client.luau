@@ -41,7 +41,7 @@ local function hideCoffee()
 end
 local function muted()
     if stopped then return true end
-    return next(sites)~=nil and nearby()~=nil
+    return (GetawayView and GetawayView.active()) or (next(sites)~=nil and nearby()~=nil)
 end
 local function update()
     local value=muted()
@@ -51,9 +51,10 @@ local function update()
         if StreetView.changed then StreetView.changed(quiet) end
     end
 end
-net.on("sixm:robbery",function(kind,_,x,y,z,loot,room,slid)
+net.on("sixm:robbery",function(kind,actor,x,y,z,loot,room,slid)
     if stopped or kind~="site" or not coord(x) or not coord(y) or not coord(z)
         or type(room)~="number" or room==0 or room%1~=0 then return end
+    if GetawayView then GetawayView.site(actor,x,y,z) end
     local key=tostring(room).."/"..math.floor(x).."/"..math.floor(y)
     local n=0
     for id,s in sites do if s.expires<=now() then sites[id]=nil else n+=1 end end
@@ -80,6 +81,11 @@ local function counterView(pt)
     if not pt or muted() then return end
     coffee=add({kind="zone",zone={x=pt.x,y=pt.y,z=pt.z,radius=1.25},distance=2,
         label="Take two coffees · Free"},{counter=pt.key})
+end
+local function refreshMute()
+    local was=quiet
+    update()
+    if was and not quiet and counter then counterView(counter) end
 end
 net.on("places:counter",counterView)
 net.on("sunset:street",function(v)
@@ -115,14 +121,10 @@ local nextCheck=0
 on("tick",function()
     if stopped or now()<nextCheck then return end
     nextCheck=now()+0.25
-    if quiet or next(sites) then
-        local was=quiet
-        update()
-        if was and not quiet and counter then counterView(counter) end
-    end
+    if quiet or next(sites) then refreshMute() end
     if ticket and now()>=untilTime then clearFriends() end
 end)
 on("resource_stopping",function()
     stopped=true;clearFriends();hideCoffee();sites={};counter=nil
 end)
-StreetView={muted=muted,owns=function(id) return handles[id]~=nil end,allowed=allowed,pick=selectAction}
+StreetView={refresh=refreshMute,muted=muted,owns=function(id) return handles[id]~=nil end,allowed=allowed,pick=selectAction}

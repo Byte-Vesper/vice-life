@@ -1,14 +1,81 @@
-# Vice Life · Alpha 20 playtest
+# Vice Life · Alpha 27 playtest
 
-Server operator guide for version **0.23.0-alpha.20**. This is a community mod for trusted friends using FasterMP Free Roam. The first jobs are designed around a pair. Suncoast also has a solo option.
+Server operator guide for version **0.30.0-alpha.27**. This is a community mod for trusted friends using FasterMP Free Roam. The first jobs are designed around a pair. Suncoast also has a solo option.
+
+## Pick me up
+
+City Guide 0.11.0 uses the existing Co-op Deliveries pairing. Meet on foot and invite a friend to deliver together or use the Vice Life phone to form a crew. Leave the job offer open without starting it. Both players must be in Free Roam between activities with no wanted level.
+
+1. **Rider** — stand still outside, away from the destination. Choose a public shop, café or salon in **City Guide → Places & crew**. On the GPS screen choose **Ask for pickup · Share this curb**. Wait within 25 metres of that spot. Only the accepting partner gets that one location.
+2. **Driver** — stop and open **City Guide → Places & crew**. Choose **Pick up for** the named destination within 60 seconds or decline. Accepting replaces your City Guide route with directions to the curb. Bring a shared car. Pull over within 20 metres of the pin. Both phones can stay away after you accept.
+3. **Both** — the requester takes a passenger seat. Wait for the driver’s GPS to switch to the public stop. The server checks both seats twice in the same stopped car. If the pin stays at pickup, make sure you are in the same shared vehicle with the accepting player driving. Stay still for two seconds. At the destination, both get out and stand still by the entrance or on the unmarked block.
+
+The pickup expires five minutes after acceptance. Either player can cancel in **Places & crew**. Changing routes, leaving the curb before boarding, losing the crew link or starting work can also end the pickup. A saved home or parking pin cannot be chosen as the destination. If you request a ride outside a private address, you are explicitly sharing that curb. No ongoing location tracking, fares, vehicle spawning or forced seat changes. Regular **Send to partner** still offers directions for meeting in separate cars.
+
+## Take a break together
+
+In Free Roam, put your phones away and stand still on foot within four metres of each other, off duty with no wanted level. Face your friend and hold **Left Alt** or **LB + Y**. Select a row with **F**, **Enter** or **A**.
+
+- At the same café or convenience shop, stand near the counter if it has a marker. With nothing packed, choose **Offer coffee here · Free**. Your friend has 45 seconds to face you and accept or pass. You can withdraw. No home, crew or wallet is required.
+- If you have a confirmed packed order, **Share** offers that order instead, wherever you meet. A successful acceptance uses the original order once. Neither player pays again. A declined, withdrawn or expired invitation leaves the food packed. Check **Home & food** if storage cannot confirm serving.
+- The short eating or drinking pose is cosmetic. Walk away to interrupt it. No health, hunger or inventory edits are involved. The [scenario API](https://github.com/traidy2222/FasterMP/blob/p11.202/docs/modding/reference.md) and [scenario identifiers](https://github.com/ACDevkit/Kerosene/blob/0fc654d9e759595af89479eea26faaaafe138d46/src/animations_data.inc) inform the implementation. Check the pose and any visible props on both clients.
+- At Room 8, idle delivery partners can face each other to offer, accept or decline a second key. The guest must have no home key. Acceptance within 90 seconds gives lasting access to the shared home. Agree before accepting. Personal wardrobes and parking bays stay separate.
+
+## Take shortcuts around town
+
+Stand on foot within three metres of a parked shared car. Target it and choose **Find this model in the showroom** for an exact Online catalog match. This opens the listing without trading, buying or calling a vehicle. A clothing visit through City Guide starts on the boutique for a supported character. The ordinary wardrobe command still opens the character screen. Preview before buying.
+
+For Suncoast story calls, select a call and invite from the board. Your partner can face you to join. Once both have approved the current terms, the host can dispatch at the blue bay. For *The Lunch Box*, follow the notes on the HUD and target the empty assigned car to return the box, record the damage and sign for pickup. Choose the route there when prompted. Use separate vehicles for the drive. The board remains available and Suncoast fees are simulated.
+
+## Plan a getaway
+
+With City Guide active, pick a safe spot in Free Roam to meet again. Finish active work, close your menus and lose any wanted stars. Both stand still on foot within 4 m. Face your partner, hold **Left Alt** or **LB + Y**, and select with **F**, **Enter** or **A**.
+
+1. The inside player chooses **Plan a getaway · I go inside**. The driver targets the other player and chooses **I’ll drive · Meet back here** within one minute. Acceptance sets the inside player’s position as the private return point. There is no public marker or stored address.
+2. Choose a compatible shop at least 150 m from there. The driver waits at the wheel of a shared car within 120 m of the inside player. Tap the horn to send the pickup position. A signal before pickup lasts 30 seconds. The inside player uses the game’s ordinary shop interactions. A nearby [shared shop signal](https://github.com/traidy2222/FasterMP/blob/p11.202/docs/modding/reference.md#L667) for that player starts pickup. If it never arrives, the inside player can type **/getaway go** for a manual meetup instead.
+3. Meet within 15 m by the shop. The driver stays in the driver’s seat. Both travel at least 20 m from the scene to leave pickup. Separate cars work. Move at least 75 m away and keep both reported wanted levels at zero for six seconds. New stars interrupt the return. Directions respect an existing waypoint. Use **/getaway gps** to replace it with the current pickup or regroup route.
+4. Return to the original spot, get out and stand still together within 12 m for four seconds. **/getaway** repeats directions or the last completed recap while connected. Either player can use **/getaway cancel**. The initial trip expires after 15 minutes. Pickup starts a new 10-minute limit. Disconnecting, leaving Free Roam, death or starting another tracked job ends the plan.
+
+The crew sees the same time and peak reported stars from pickup onward. The game controls the clerk, loot and wanted levels. The signal says nothing about the amount taken. Vice Life never pays, divides or syncs these proceeds. A manual meetup is labelled separately. An older client may report zero stars.
+
+## Answer a roadside call
+
+In Free Roam, the admin chooses **/recovery → Drive a transfer → Take a roadside call**. Start with a level space and 8 m clear in every direction. Invite an escort or go solo. Stand on foot 8–100 m away from the pickup. The host places the Dominator after checking that both views are clear. Only one player drives the assigned vehicle.
+
+- Face the other player, red marker or car and hold **Left Alt** or **LB + Y**. Choose with **F**, **Enter** or **A**. The escort can join by facing the driver. To place the car without reopening dispatch, face red from 8–10 m away. The board and F3 actions remain available.
+- Both walk up to the empty car and stand still within 4 m of its centre. The escort chooses **Supply fuel** on the car. A solo driver does this alone. Stand still for four seconds. The car starts empty and receives 35% fuel. The driver enters alone after confirmation. The escort follows in a separate vehicle.
+- For help along the route, park and get out. The escort can target the assigned car to **Repair assigned car** or **Right overturned car**. For a rollover keep all bystanders clear. The person controlling the car should stand within 4 m, the other at 3–4 m. Leave the vehicle empty. The game may refuse a repair or recovery. Check the car before retrying. Hood movement and the work pose depend on the game. Inspect both screens if confirmation is lost.
+- Park at the destination as usual. Compare the service credits with your partner. Suncoast fees remain simulated. The support actions never target a personal car.
+
+Story crews can also face their assigned vehicle to inspect it, sign pickup or file the final handoff when the board offers that action. At blue the spotter can target the check-in point. Existing sign-off and empty-car checks still apply.
+
+## Try a transfer with fuel
+
+In Free Roam open **/recovery → Drive a transfer** as the server admin. The direct trip stays available. Choose **Add a fuel stop** before marking the pickup to preview a two-leg trip. The option requires a nearby eligible station and server support for fuel. Follow the [transfer instructions](#suncoast-recovery) below. The fuel stop costs nothing. Keep your escort in a separate vehicle.
+
+## Check your wallet privately
+
+On the game phone select **Vice Life → Shift & crew → Wallet check**. The first amount comes from Online. Build 197 normally shows **Game wallet API unavailable**. On compatible future builds, the page compares Online with BuckMe and compares the latest Online pocket with cash in hand plus stash. It hides the pocket comparison after 30 seconds or a change in the bank snapshot. A dash or unavailable reading does not mean zero. Return to the shift list with the last row.
+
+A matching snapshot cannot confirm a purchase. This page never sends native balances to the server or moves funds. Online still handles delivery payments and purchases. Keep the existing server settings. No game wallet migration is part of this upgrade.
+
+## Try the parts bag solo
+
+At the open Southside yard, stand on foot near Mari between jobs and type `/yard sample`. Face the bag to her right and use its pickup prompt within 30 seconds. Stand still for a moment, then walk a few steps. The practice bag clears after eight seconds. A real parts job takes priority. This preview creates no delivery, payment or receipt.
+
+Co-op Deliveries 1.8.0 uses a stock kit bag and short game scenarios on FasterMP p11.202. The runner can move away to interrupt the pose. A missing animation or prop does not block delivery. The game controls the robbery duffel and its contents. Practice and paid pickups leave those alone.
+
+## Showroom offer review
+
+Reviewing an offer is free. The timer starts when the showroom asks for a price. If there is no reply within eight seconds or the price expires, choose **Get fresh offer**. Review any change in price or sale proceeds and the new wallet total. Only **Buy** or **Sell** confirms a transaction. Once submitted, **Check trade** reads the receipt and never repeats the transaction. **Back to catalog** returns you to the same listing when it is still available.
 
 ## A courier run without opening a menu
 
-Enable City Guide 0.8.0 and Co-op Deliveries 1.5.0 with Online 1.3. Meet on foot in Free Roam between activities and stand still within four metres. Face your partner and hold **Left Alt** or **LB + Y**. Choose with **F**, **Enter** or **A**.
+Enable City Guide 0.11.0 and Co-op Deliveries 1.8.0 with Online 1.3. Meet on foot in Free Roam between activities and stand still within four metres. Face your partner and hold **Left Alt** or **LB + Y**. Choose with **F**, **Enter** or **A**.
 
 1. Choose **Invite to deliver together**. Your partner faces you and chooses **Join delivery crew** within 60 seconds. If you are already paired, choose **Check next delivery** when available.
 2. Both players get the same pickup, destination and rate per person. The partner can repeat the quote with **Review delivery**. Only the leader can choose **Take delivery**. Accepting an invitation forms the crew and leaves the job waiting for the leader.
-3. Follow the pickup and drop-off pins. Stay together within 25 metres for four seconds at each. Each player earns the quoted amount once. Compare your receipts and Online wallets. After the cooldown, either player can check the next route. The existing board and phone remain available.
+3. Follow the pickup and drop-off pins. Stay together within 25 metres for four seconds at each. Each player earns the quoted amount once. Compare your receipts and Online wallets. After a standard delivery, wait out the cooldown and face one another on foot. The next route and rate appear automatically when eligible. The leader still chooses whether to take it. The existing board and phone remain available.
 
 If the option is missing, finish your current outing, put the phone away and make sure both players are on foot with no wanted stars. Wait for an active shop scene to clear. Use **/deliveries** to check for a pending receipt or cooldown. An ordinary courier run requires no yard setup.
 
@@ -67,7 +134,7 @@ The operator console command `sunsetspot` reports storage readiness, open games,
 **City Guide** and **Vice Life** are separate tiles in the game phone. Use D-pad up or Up Arrow. City Guide handles visits and parking. Vice Life handles the delivery crew, work directions and receipts. If you joined with the phone open, put it away and reopen it.
 
 1. Open **City Guide → Places & crew**. Choose **Dealers & garages** or **Fitting rooms**, then a location. The list starts with the nearest. Dealer positions come from this server's Online settings. Unmarked shops use a map pin for the block. There is no ground circle to chase. The service covers up to 60 metres from the original block center. A saved entrance or clerk gives the shop a precise destination.
-2. With a delivery partner and no active run, choose **Send to partner** after setting the route. The partner has 90 seconds to open **Places & crew** and select **Meet at …**. They can refresh the list if it was already open. An accepted meetup shares arrival at that venue. Your partner sees when you get there and both of you get a **Both here** notice when you meet on foot. Shared status expires after 15 minutes and ends on a different destination, crew change or delivery. **Leave meetup & clear stop** removes your directions and leaves your partner's pin alone.
+2. With a delivery partner between runs, put the phone away and face each other. Select **Share stop**. The other player has 90 seconds to choose **Set GPS** and replace their directions. The share action is limited to public stops. You can also use **Send to partner** and **Places & crew → Meet at …** on the phone. An accepted meetup shares arrival at that venue. Your partner sees when you get there and both of you get a **Both here** notice when you meet on foot. Shared status expires after 15 minutes and ends on a different destination, crew change or delivery. **Leave meetup & clear stop** removes your directions and leaves your partner's pin alone.
 3. Step out and stand still on the sidewalk for two seconds. At a saved entrance or clerk, walk within six metres to finish navigation. On an unmarked block, any safe spot within the shop area works. City Guide releases its own waypoint on arrival. Choose **Visit this stop** or the nearby **Try on** or **Browse** row under **Places & crew**, then put the phone away. A marked door also has a target. A clerk offers direct interaction. The existing showroom or wardrobe opens. Everyday clothing stays free. Boutique items require a separate Online confirmation. Showroom transactions still require a live Online quote and confirmation. Close the menu to leave.
 4. **My garage** lists your Online cars and paid prices. To update a saved appearance, park the garage car you brought out at a dealer and stay at the wheel. Choose **Save current car style**, then confirm. This requests Online's own `/garage save`. Only its response in chat confirms success. To bring out an owned car at your saved home bay, use **Call** and confirm. Online can remove your previous garage car. Check the area before you close the phone.
 5. Park a shared car for a couple of seconds before leaving the driver's seat. **Last parking spot** takes you back to that curb this session. The pin stays where you parked even if the car moves. It clears on disconnect. Target a nearby shared car to check its plate, body and fuel. Dashes indicate missing readings.
@@ -95,15 +162,19 @@ The phone, trunk movement and street names depend on the game build and vehicle.
 
 ## Get on the road
 
-**Courier service** pays through Online. Open `/deliveries` together, form a crew and see both stops, the load and the price per player. When the leader takes the job the board closes. Drive together or separately. Both stay within 25 m for four seconds at pickup and again at delivery. The next leg starts automatically. Use `/coop gps` if a pin is lost. Check `/coop receipt` and `/money` once. Submitted means Online accepted a request. The wallet balance confirms payment.
+**Courier service** pays through Online. Open `/deliveries` together, form a crew and see both stops, the load and the price per player. When the leader takes the job the board closes. Drive together or separately. Both stay within 25 m for four seconds at pickup and again at delivery. The next leg starts automatically. Use `/coop gps` if a pin is lost. Check `/coop receipt` and `/money` once. Submitted means Online accepted a request. Compare the receipt with the wallet change before assuming it settled.
+
+### Suncoast recovery
 
 **Suncoast transfers** award company rep and a simulated fee. They never touch Online. An admin selects **Drive a transfer** on `/recovery`. Take the Dominator solo or invite an escort who follows in a separate car. Only the host drives the assigned car.
 
 1. Find a clear, level parking space. The host stands where the car should appear and faces the road. Park other vehicles clear. The escort starts 8–100 m away, still and on foot.
 2. Mark pickup. If invited, the escort opens `/recovery` and joins within 90 seconds. The host steps back 8–100 m. Check both views, then the host opens `/recovery` and selects **Place Dominator**.
-3. Enter the assigned car alone. Wait for GPS before driving. The map pin shows a named destination 600 m to 4 km away in a straight line. Use `/recovery gps` to replace it. The destination is a map area, with no vehicle spawned or ground marker drawn at its placeholder height.
+3. Check the plate, then enter the assigned car alone. If the transfer car asks to clone a key, try `/recovery keys` while parked in the driver’s seat. Wait for GPS before driving. Use `/recovery gps` to replace a lost pin. Transfer pins use map areas without a ground marker.
+   - On the direct trip go straight to the destination.
+   - With a fuel stop, start with a quarter tank. Stop within 30 m of the station pin for two seconds. When prompted, tap the horn or open `/recovery` and choose **Fill tank · Included**. The driver may see a brief hazard flash. Wait for the GPS to change to the final destination. A failed fill leaves the first leg active.
 4. Stop within 25 m for four seconds, staying in the driver’s seat. Once parked, get out. Everyone stands still within 20 m of the car. After three seconds of confirmed vacancy the server releases it and files one slip. Finishing within five minutes adds a simulated $150 to the crew fee. A slower run still counts.
-5. Open `/recovery` for the receipt or another transfer. If cancelled after placement, park, exit and have the host choose **Release empty car**. If either player disconnects with a live car, stop and seek host review. Never respawn to fix a missing car.
+5. Open `/recovery` to compare Ellis’s inspection and the simulated receipt. Only the assigned driver reports body condition. Missing samples leave a gap. Newly broken windows and doors exclude parts already flagged at pickup. Condition never changes pay or rep. If cancelled after placement, park, exit and have the host choose **Release empty car**. If either player disconnects with a live car, stop and seek host review. Never respawn to fix a missing car.
 
 ## Using the Suncoast board
 
@@ -115,7 +186,7 @@ Use compatible FasterMP server and client builds. This alpha targets **build 197
 
 | Folder under `resources/` | In chat | What the host needs |
 | --- | --- | --- |
-| `vice-places` | `/places` | Online for dealers and garages, wardrobe and showroom for visits, delivery crew for meetups, SQLite for entrances and clerks |
+| `vice-places` | `/places` or `/getaway` | Online for dealers and garages, wardrobe and showroom for visits, delivery crew for meetups, SQLite for entrances and clerks |
 | `friends-wardrobe` | `/wardrobe` | Appearance API, writable database, browser overlay |
 | `dealership` | `/showroom` | FasterMP Online 1.3, writable database, browser overlay |
 | `coop-deliveries` | `/yard` or `/deliveries` | FasterMP Online for both wallets, two distinct players |
@@ -125,7 +196,7 @@ Use compatible FasterMP server and client builds. This alpha targets **build 197
 
 ## Install or upgrade
 
-1. Use **Vice-Life-0.23.0-alpha.20.zip** for a fresh installation. For an existing server, find the current resource versions and use only the matching patches below. All Alpha 20 packages extract at the server root beside `server.toml`.
+1. Use **Vice-Life-0.30.0-alpha.27.zip** for a fresh installation. For an existing server, find the current resource versions and use only the matching patches below. All Alpha 27 packages extract at the server root beside `server.toml`.
 2. In the server console run `players`, then `objects`. Wait for an empty server, finish active jobs and account for any assigned vehicle. Back up existing module folders and the server data directory, including the databases and stores. For a consistent file backup, stop the server first or use its backup tools.
 3. For all five modules extract the ZIP **at the server root**, beside `server.toml`. For selected modules, unpack to a temporary directory and copy only the desired resource folders into the server's `resources/` directory. An example final path is `resources/coop-repo/resource.toml`. Avoid a nested `resources/resources/` folder.
 4. Keep the original resource names. An existing Suncoast installation already uses `coop-repo`. Update in place once and retain its data. Preserve custom configuration and stores when merging. Never copy personal data into the public repository.
@@ -143,9 +214,9 @@ Join Free Roam. Players receive the scripts and menus through FasterMP. The pack
 
 ## Upgrading an existing server
 
-For a standard Alpha 16, 17, 18 or 19 installation, choose only the matching **Vice-Life-Alpha-N-to-20.zip** and check its SHA-256. For Alpha 1 or another older version, use the full package. Compare your custom config with the new defaults, preserve your data and keep backups of old code outside the scanned resource directory. The old dealership catalog is superseded by Online’s live listings. For a partial installation, copy only the modules you use.
+For a standard Alpha 16, 17, 18, 19, 20, 21, 22, 23, 24, 25 or 26 installation, choose only the matching **Vice-Life-Alpha-N-to-27.zip** and check its SHA-256. For Alpha 1 or another older version, use the full package. Compare your custom config with the new defaults, preserve your data and keep backups of old code outside the scanned resource directory. The old dealership catalog is superseded by Online’s live listings. For a partial installation, copy only the modules you use.
 
-Wait for an empty, idle host. Check players, objects, yard, suncoastfield and places. Wait for writes. Back up all affected folders and the full data directory, including SQLite sidecars. Apply the patch beside `server.toml`. The direct patches update Co-op Deliveries and City Guide. With no one connected, restart `coop-deliveries` first, then `vice-places`. Check `yard`, `places`, `sundial` and `sunsetspot` before opening the server. After rollback restore only the prior code while idle. Keep all data. A previous wardrobe version may discard newer fields on its next save, so retain the latest backup for recovery. Never replay charges.
+Wait for an empty, idle host. Check players, objects, yard, suncoastfield and places. Wait for writes. Back up all affected folders and the full data directory, including SQLite sidecars. Apply the patch beside `server.toml`. From Alpha 26, restart only `vice-places` and verify 0.11.0. Earlier upgrades can touch all five resources. With no trades or jobs pending, restart affected modules in order and check their versions. Use `friends-wardrobe` 0.4.2, `dealership` 1.1.4, `coop-deliveries` 1.8.0, `coop-repo` 0.13.2 and finally `vice-places` 0.11.0. Check `yard`, `suncoastfield`, `places`, `sundial` and `sunsetspot`. After rollback restore only the prior code while idle. Keep all data. A previous wardrobe version may discard newer fields on its next save, so retain the latest backup for recovery. Never replay charges.
 
 **Southside storage.** The private **southside_log** table in the same database holds the ordered decisions for each simulated purchase, job, project and opening. Keep it with all its source Sunday books and earlier receipts. Use the server console command `suncoastfield` to check Southside status and the last confirmed sequence before restarting. Wait for pending writes. If storage needs review, preserve a backup and inspect the last recorded sequence before another attempt. An older version ignores the new table. Restore code only on rollback and keep all data. Do not publish the database or logs.
 

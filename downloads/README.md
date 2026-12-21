@@ -1,0 +1,21 @@
+# Vice Life Alpha 27 · Server downloads
+
+[**Full server ZIP**](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-0.30.0-alpha.27.zip) · [SHA-256 checksums](SHA256SUMS.txt) · [Installation and backups](../VICE-LIFE.md#install-or-upgrade) · [Two-player check](../docs/PICKUP-TEST.md)
+
+Use the full package on a fresh server. For an existing standard installation, choose **one** patch matching the installed alpha. All packages extract beside `server.toml`. Keep your data and any custom settings. The GitHub source archive includes development files and tests.
+
+| Installed version | Direct upgrade to Alpha 27 |
+| --- | --- |
+| Alpha 26 | [Vice-Life-Alpha-26-to-27.zip](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-Alpha-26-to-27.zip) |
+| Alpha 25 | [Vice-Life-Alpha-25-to-27.zip](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-Alpha-25-to-27.zip) |
+| Alpha 24 | [Vice-Life-Alpha-24-to-27.zip](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-Alpha-24-to-27.zip) |
+| Alpha 23 | [Vice-Life-Alpha-23-to-27.zip](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-Alpha-23-to-27.zip) |
+| Alpha 22 | [Vice-Life-Alpha-22-to-27.zip](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-Alpha-22-to-27.zip) |
+| Alpha 21 | [Vice-Life-Alpha-21-to-27.zip](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-Alpha-21-to-27.zip) |
+| Alpha 20 (previous public build) | [Vice-Life-Alpha-20-to-27.zip](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-Alpha-20-to-27.zip) |
+| Alpha 19 | [Vice-Life-Alpha-19-to-27.zip](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-Alpha-19-to-27.zip) |
+| Alpha 18 | [Vice-Life-Alpha-18-to-27.zip](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-Alpha-18-to-27.zip) |
+| Alpha 17 | [Vice-Life-Alpha-17-to-27.zip](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-Alpha-17-to-27.zip) |
+| Alpha 16 | [Vice-Life-Alpha-16-to-27.zip](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-Alpha-16-to-27.zip) |
+
+For the previous build, see the [Alpha 20 archive and original checksums](https://github.com/Byte-Vesper/vice-life/tree/v0.23.0-alpha.20/downloads).

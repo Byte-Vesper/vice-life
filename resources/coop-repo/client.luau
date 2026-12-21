@@ -83,7 +83,7 @@ local function draw(s)
         if q then
             if s.transfer and slot=="bay" then
                 -- Display height is a placeholder. Never place a 3D marker there.
-                title=s.transfer.name
+                title=if s.fuelStop then s.transfer.service.name else s.transfer.name
                 if marker and marker.clear then pcall(marker.clear,id) end
             elseif marker and marker.set then pcall(marker.set,id,{x=q.x,y=q.y,z=q.z,colour=colour,scale=if slot=="bay" then 3 else 2}) end
             table.insert(marks,{x=q.x,y=q.y,z=q.z,kind="place",label=title})
@@ -101,6 +101,94 @@ local function action(id,stamp)
     net.emit("suncoast:request",id,stamp)
     return true
 end
+-- Native controls are local to the exact, stationary, shared driver's seat.
+-- The board remains usable without a vehicle binding or any of these natives.
+local road=SuncoastRoadClient and SuncoastRoadClient(action)
+local function seated(s)
+    if not s or s.role~="driver" or not s.object or not s.vehicle then return false end
+    local ped=PlayerPedId()
+    if not ped or ped==0 then return false end
+    local veh=GetVehiclePedIsIn(ped,false)
+    return veh and veh~=0 and NetworkGetNetworkIdFromEntity(veh)==s.object
+        and GetPedInVehicleSeat(veh,-1)==ped and GetEntitySpeed(veh)<=0.3
+end
+local function releaseFlash()
+    local held=car.lights_held()
+    if held and held.indicators=="hazard" then
+        held.indicators=nil
+        car.lights(held)
+    end
+end
+local flash,engine,flashKey,wasDown,lockNote
+local nextRead,nextSeat=0,0
+local function releaseEngine()
+    if engine then engine=nil;pcall(car.engine) end
+end
+local function releaseSignals()
+    if flash then flash=nil;pcall(releaseFlash) end
+end
+local function keys(s)
+    if not s or not s.transfer or (s.phase~="boarding" and s.phase~="returning") or not seated(s)
+        or not car.key_locked() or not car.unlock_keys then return false end
+    if car.unlock_keys()~=true then return false end
+    if car.engine and car.engine(true)==true then engine=true end
+    return true
+end
+local function observe(s)
+    if s.scanAt and me and player then
+        local mine=me()
+        local q=mine and player(mine.id)
+        local pos=q and q.pos
+        if pos and (pos.x-s.scanAt.x)^2+(pos.y-s.scanAt.y)^2>15^2 then return end
+    end
+    local h=car.health(s.object)
+    if not h or type(h.body)~="number" or type(h.parts)~="number" then return end
+    local plate=car.plate and car.plate(s.object)
+    if plate and plate:gsub(" ","")~=s.vehicle.plate:gsub(" ","") then return end
+    net.emit("suncoast:reading",s.number,s.object,s.observe,h.body,h.parts,plate)
+end
+local function roadControls(s,t,ready)
+    if not seated(s) then releaseSignals();return end
+    if s.transfer and (s.phase=="boarding" or s.phase=="returning") and car.key_locked and lockNote~=s.number and car.key_locked() then
+        lockNote=s.number;note("Assigned car locked? Use /recovery keys while parked.")
+    end
+    if not (ready or s.phase=="returned") then releaseSignals();return end
+    local key=tostring(s.number).."/"..s.phase
+    if key==flashKey or not car.lights or not car.lights_held then return end
+    local l=car.lights()
+    if not l or l.indicators~="off" then return end
+    local held=car.lights_held()
+    if not held or next(held) then return end
+    flashKey=key;flash=t+2
+    car.lights({indicators="hazard"})
+end
+on("tick",function()
+    releaseEngine()
+    if road then road.tick() end
+    if not car or not now then return end
+    local t=now()
+    if flash and t>=flash then releaseSignals() end
+    local s=state
+    if not s or not s.vehicle or s.role~="driver" or not s.object then
+        if flash then releaseSignals() end
+        wasDown=false;return
+    end
+    if s.observe and s.phase~="review" and t>=nextRead and car.health then
+        nextRead=t+0.8;pcall(observe,s)
+    end
+    local ready=s.fuelStop and offered("refuel")
+    if t>=nextSeat then
+        nextSeat=t+0.2
+        if s.transfer or s.phase=="returned" or flash then pcall(roadControls,s,t,ready) end
+    end
+    if not ready or not car.horn then wasDown=nil;return end
+    local ok,down=pcall(car.horn)
+    if ok and down and wasDown==false and not active then
+        local checked,here=pcall(seated,s)
+        if checked and here then action("refuel",s.stamp) end
+    end
+    wasDown=if ok then down else nil
+end)
 local choices={}
 local function menu()
     if paper then ui.page({title="Suncoast paper rehearsal",rows=paperRows});return end
@@ -140,13 +228,17 @@ register_command("recovery",function(_,args)
     local verb=args and args[1]
     if not verb then return open() end
     if verb=="close" then return hide() end
+    if verb=="keys" then
+        local ok,done=pcall(keys,state)
+        return note(if ok and done then "Transfer key accepted." else "Use only in the parked, key-locked transfer car as its driver.")
+    end
     if verb=="status" then showText=true;return refresh() end
     if verb=="gps" then return navigate() end
     if verb=="drive" and offered("drive") then action(verb,state.stamp);return open() end
     if not action(verb,state and state.stamp) then note("Refresh with /recovery status for current actions.") end
-end,{help="Suncoast dispatch board and simulated recovery",usage="/recovery [drive|status|gps|close|action]"})
+end,{help="Suncoast dispatch board and simulated recovery",usage="/recovery [drive|status|gps|keys|close|action]"})
 on("resource_started",function() menu();refresh() end)
-on("resource_stopping",function() hide();draw({});clearGPS() end)
+on("resource_stopping",function() if road then road.close() end;releaseEngine();releaseSignals();state=nil;hide();draw({});clearGPS() end)
 on("menu_select",function(id)
     if paper then
         if id=="back" then paper=false;menu();refresh()
@@ -180,6 +272,11 @@ local function sundayStatus(s)
 end
 net.on("suncoast:board",function(s)
     if type(s)~="table" or type(s.stamp)~="string" or type(s.actions)~="table" then return end
+    -- Local gauge only. Never infer a successful fill from a client's reading.
+    if s.transfer and s.vehicle and s.object and car and car.fuel and (s.phase=="boarding" or s.phase=="returning" or s.phase=="returned") then
+        local ok,gauge=pcall(car.fuel,s.object)
+        if ok and type(gauge)=="number" and gauge>=0 and gauge<=1 then s.vehicle.tank=math.floor(gauge*100+0.5) end
+    end
     local moved=not state or state.phase~=s.phase
     if s.yard and not active and not showText and (not state or state.stamp~=s.stamp) then note(yardStatus(s)) end
     if s.sunday and not active and not showText and (not state or state.stamp~=s.stamp) then
@@ -187,7 +284,12 @@ net.on("suncoast:board",function(s)
     end
     if moved and s.transfer and (s.phase=="boarding" or s.phase=="returning"
         or (s.lead and (s.phase=="invite" or (s.phase=="survey" and state and state.phase=="board")))) then hide() end
+    if moved or not state or s.object~=state.object or s.fuelStop~=state.fuelStop then
+        releaseSignals();nextRead=0;wasDown=nil
+    end
+    if s.work and (not state or not state.work) then hide() end
     state=s
+    if road then road.update(s) end
     local sig=s.stamp..tostring(s.preferBlue)..tostring(s.target~=nil)..tostring(s.bay~=nil)..(s.route or "")..tostring(s.pinned)..tostring(s.turn~=nil)..tostring(s.alternate~=nil)
     for _,a in s.actions do sig=sig.."/"..a.id end
     if sig~=signature or s.parked then

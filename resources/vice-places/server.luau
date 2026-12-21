@@ -22,7 +22,11 @@ local function crew(id)
     local ok,result=pcall(call,"coop-deliveries","city_crew",id)
     return if ok and type(result)=="table" then result else {}
 end
+local streetMeet,lodge,lifts,activityBusy
 if SecondSunset then SecondSunset({free=free,foot=foot,point=point,dist=metres,
+    bindActivity=function(fn) activityBusy=fn end,
+    meetup=function(...) return streetMeet(...) end,
+    social=function(...) if lodge then return lodge.social(...) end end,
     tell=function(id,title,line) net.emit(id,"places:notice",{title=title,line=line}) end}) end
 local function identity(p)
     local v=visitors[p.id]
@@ -185,6 +189,7 @@ end
 local function browse(p,v,data)
     local c=crew(p.id)
     local sheet={seq=data.seq,locations={},paired=c.partner~=nil,busy=c.busy==true,parked=v.park~=nil}
+    if lifts then sheet.lift=lifts.info(p,v) end
     local invite=inspectOffer(p,v,c)
     if invite then sheet.invite=invite.name;sheet.token=v.offer.token end
     for _,shop in directory do
@@ -232,7 +237,6 @@ local function driver(p)
     if o and o.id==p.car.object and o.kind=="vehicle" and o.zone==0 and type(o.quiet)=="number"
         and o.quiet>=0 and o.quiet<=2 and metres(p.pos,o.pos)<=6 then return o end
 end
-local lodge
 local function garage(p,v,data)
     local cars={}
     local ok,list=pcall(call,"online","garage_cars",p.id)
@@ -277,10 +281,38 @@ end
 local function pin(p,v,s)
     if not s then return tell(p.id,"Location changed","Refresh City Guide.") end
     if crew(p.id).busy then return tell(p.id,"Delivery GPS kept","Finish your delivery first.") end
+    if lifts then lifts.stop(p.id) end
+    v.liftChoice=nil
     if v.destination~=s.key then dropTrip(v);v.offer=nil end
     v.privatePin=nil;v.parkingRoute=nil;v.destination=s.key;v.route=s.key;v.anchor=s.desk or s.door;v.settled=nil
-    net.emit(p.id,"places:route",view(s))
+    local dest=view(s)
+    if lifts then dest.lift=lifts.info(p,v) end
+    net.emit(p.id,"places:route",dest)
     return true
+end
+local function linkTrip(id,from,v,w,s)
+    dropTrip(v);dropTrip(w)
+    local t={other={[id]=from,[from]=id},key=s.key,expires=now()+900,seen={}}
+    v.trip=t;w.trip=t
+end
+if CityLift then
+    lifts=CityLift({
+        free=free,foot=foot,dist=metres,still=still,session=identity,crew=crew,tell=tell,
+        busy=function(p) return activityBusy and activityBusy(p) end,
+        shop=function(k) return index[k] end,
+        clear=function(v)
+            dropTrip(v);v.privatePin=nil;v.parkingRoute=nil;v.destination=nil;v.offer=nil
+            v.liftChoice=nil;v.route=nil;v.anchor=nil;v.settled=nil
+        end,
+        depart=function(p,q,s)
+            local v,w=identity(p),identity(q)
+            if pin(q,w,s) then
+                v.offer=nil;v.liftChoice=nil
+                linkTrip(p.id,q.id,v,w,s)
+                tell(p.id,s.name,"Both aboard. Your driver has the route.")
+            end
+        end,
+    })
 end
 local function share(p,v,key)
     local s=key and index[key]
@@ -290,13 +322,17 @@ local function share(p,v,key)
     if not free(partner) or c.busy or partner.key==p.key then
         return tell(p.id,"Meetup unavailable","Form a delivery crew between jobs.")
     end
+    if lifts and (lifts.active(p.id) or lifts.active(partner.id)) then
+        return tell(p.id,"Pickup active","Cancel the pickup before sharing another route.")
+    end
     if v.sendAfter>now() then return tell(p.id,"Just sent","Give your partner a moment.") end
     serial+=1;v.sendAfter=now()+12
     identity(partner).offer={owner=p.key,from=p.id,key=key,untilTime=now()+90,token=serial}
-    tell(partner.id,s.name,"Meet here? City Guide > Places & crew")
+    tell(partner.id,s.name,"Face your partner to accept or use City Guide → Places & crew.")
     tell(p.id,"Meetup sent",s.name)
 end
 local function addressPin(p,v,pt,bay)
+    if lifts then lifts.stop(p.id) end
     dropTrip(v);v.destination=nil;v.route=nil;v.parkingRoute=nil;v.offer=nil
     local name=if bay then "My parking bay" else "Sundial · Room 8"
     local key=if bay then "private-bay" else "private-door"
@@ -305,6 +341,30 @@ local function addressPin(p,v,pt,bay)
 end
 if Sundial then
     lodge=Sundial({point=point,free=free,dist=metres,foot=foot,crew=crew,tell=tell,driver=driver,route=addressPin})
+end
+-- Look up one actual car, never a client-supplied model, price or command.
+local function browseCar(p,v,data)
+    local id=data.object
+    if type(id)~="number" or id%1~=0 or id<1 or id>2147483647 or not data.seq then return end
+    if now()<(v.lookupAfter or 0) then return end
+    v.lookupAfter=now()+1
+    local function reply(name)
+        net.emit(p.id,"places:model",{seq=data.seq,object=id,name=name})
+    end
+    if not foot(p) or crew(p.id).busy or (wanted and wanted.get and (wanted.get(p.id) or 0)>0) then return reply() end
+    local o=object(id)
+    if not o or o.id~=id or o.zone~=0 or o.kind~="vehicle" or metres(p.pos,o.pos)>4
+        or type(o.quiet)~="number" or not (o.quiet>=0 and o.quiet<=2) or type(o.model)~="string" then return reply() end
+    local ok,catalog=pcall(call,"online","dealer_catalog")
+    if ok and type(catalog)=="table" then
+        for _,item in catalog do
+            if type(item)=="table" and type(item.model)=="string" and item.model:lower()==o.model:lower()
+                and type(item.name)=="string" and #item.name<=80 and item.name:match("^[%w][%w _%-]*$") then
+                return reply(item.name)
+            end
+        end
+    end
+    reply()
 end
 local saveDoor
 local function act(p,v,data)
@@ -317,12 +377,15 @@ local function act(p,v,data)
             and metres(p.pos,s.desk)<=3 and not crew(p.id).busy then lodge.coffee(p,s) end
         return
     end
+    if kind=="lift" and lifts then return lifts.act(p,v,data) end
+    if kind=="model" then return browseCar(p,v,data) end
     if kind=="directory" then return browse(p,v,data) end
     if kind=="garage" then return garage(p,v,data) end
     if kind=="route" and type(data.key)=="string" then return pin(p,v,index[data.key]) end
     if kind=="nearest" and (data.kind=="dealer" or data.kind=="style") then return pin(p,v,nearest(p,data.kind,false)) end
     if kind=="entrance" then return saveDoor(p,v,data) end
     if kind=="end" and (v.destination or v.parkingRoute or v.privatePin) then
+        if lifts then lifts.stop(id) end
         local t,q=tripFor(p,v,crew(id))
         if t and not t.done then tell(q.id,index[t.key].name,"Meetup ended. Your directions are yours to keep.") end
         dropTrip(v);v.privatePin=nil;v.destination=nil;v.route=nil;v.parkingRoute=nil;v.offer=nil
@@ -341,9 +404,7 @@ local function act(p,v,data)
             if pin(p,v,s) then
                 v.offer=nil
                 local w=visitors[from]
-                dropTrip(v);dropTrip(w)
-                local t={other={[id]=from,[from]=id},key=s.key,expires=now()+900,seen={}}
-                v.trip=t;w.trip=t
+                linkTrip(id,from,v,w,s)
                 tell(from,s.name,"Your partner accepted the meetup.")
             end
             return
@@ -353,6 +414,7 @@ local function act(p,v,data)
     if kind=="parking" then
         if not v.park then return tell(id,"No parking pin","Park, stop for a moment, then step out.") end
         if crew(id).busy then return tell(id,"Delivery GPS kept","Finish your delivery first.") end
+        if lifts then lifts.stop(id) end
         net.emit(id,"places:route",{name="Last parking spot",kind="park",x=v.park.x,y=v.park.y,z=v.park.z})
         dropTrip(v);v.privatePin=nil;v.destination=nil;v.route=nil;v.parkingRoute=true;v.offer=nil
         return
@@ -410,6 +472,27 @@ local function handle(id,data)
     v[lane]=now()+0.22
     refresh()
     act(p,v,data)
+end
+-- Resolve a public stop in the same visitor session the phone uses. The
+-- street list holds the route or invitation stamp on the server, never on a peer.
+streetMeet=function(p,q,verb,stamp)
+    if lifts and (lifts.active(p.id) or lifts.active(q.id)) then return end
+    local v=visitors[p.id]
+    if not v or v.key~=p.key or not (v.offer or v.destination) or not foot(p) or not foot(q)
+        or p.key==q.key or metres(p.pos,q.pos)>4 then return end
+    local a,b=crew(p.id),crew(q.id)
+    if a.busy or b.busy or a.partner~=q.id or b.partner~=p.id then return end
+    local offered=inspectOffer(p,v,a)
+    if offered then
+        local token=v.offer.token
+        if not verb then return "accept",token,"Set GPS · "..offered.name end
+        if verb=="accept" and stamp==token then handle(p.id,{action="accept",token=token}) end
+        return
+    end
+    local s=index[v.destination]
+    if not s or v.sendAfter>now() or v.trip and not v.trip.closed and now()<=v.trip.expires then return end
+    if not verb then return "meet",s.key,"Share stop · "..s.name end
+    if verb=="meet" and stamp==s.key then handle(p.id,{action="meet",key=s.key}) end
 end
 net.on("places:ask",handle)
 net.on("places:hello",function(id)
@@ -501,7 +584,7 @@ local function observe(p,v)
         t.seen[p.id]=true
         if t.seen[q.id] and atStop(q,s) then
             t.done=true
-            local cue=if s.kind=="salon" then "Both here · Look for the barber chair" elseif s.kind=="cafe" or s.kind=="market" then "Both here · Open Home & food" else "Both here · Visit this stop"
+            local cue=if s.kind=="salon" then "Both here · Look for the barber chair" elseif s.kind=="cafe" or s.kind=="market" then "Both here · Face each other for coffee" else "Both here · Visit this stop"
             tell(p.id,s.name,cue)
             tell(q.id,s.name,cue)
         elseif first then
@@ -510,6 +593,7 @@ local function observe(p,v)
     end
 end
 set_interval(1000,function()
+    if lifts then lifts.tick() end
     for _,p in players() do
         if free(p) then
             observe(p,identity(p))
@@ -526,6 +610,7 @@ set_interval(1000,function()
 end)
 set_interval(15000,refresh)
 on("player_left",function(p)
+    if lifts then lifts.stop(p.id) end
     if lodge then lodge.leave(p) end
     if visitors[p.id] then dropTrip(visitors[p.id]) end
     visitors[p.id]=nil

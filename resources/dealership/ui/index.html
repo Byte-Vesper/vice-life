@@ -22,6 +22,12 @@
 <small>Online garage · Trade review</small><h2 id="confirm-title"></h2>
 <p id="confirm-info" role="status" aria-live="polite"></p>
 <div id="breakdown" class="metrics" hidden><div><span id="cost-label">Price</span><strong id="cost"></strong></div><div><span>Wallet after trade</span><strong class="accent" id="after"></strong></div></div>
-<p>Offers expire in 30 seconds. Wait for a saved receipt before making another trade.</p>
+<p id="changed-price" role="status" hidden></p>
+<div id="offer-window" hidden>
+<div class="line"><span>Offer timer</span><strong id="offer-time"></strong></div>
+<div class="track"><div id="offer-fill"></div></div>
+</div>
+<button id="renew" class="primary" hidden>Get fresh offer</button>
+<button id="review-status" hidden>Check trade</button>
 <button id="commit" class="primary" disabled>Waiting for offer…</button><button id="cancel">Back to catalog</button></div></section>
 </main><script src="menu.js"></script><script src="keys.js"></script></body></html>

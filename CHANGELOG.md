@@ -1,67 +1,107 @@
 # Vice Life releases
 
+## 0.30.0-alpha.27 · Pick me up
+
+City Guide 0.11.0 adds a lift for two off-duty delivery partners. A rider chooses a public stop and shares one pickup point. The driver can decline or accept. After both sit in the same stopped car, the driver’s route changes to the chosen destination. Existing meetup arrivals finish the trip on foot. No fare, car spawning or saved location history.
+
+A request expires after one minute. An accepted pickup expires after five. Both players can cancel. A new route, job, wanted level or lost crew connection ends a pending pickup. The game phone refreshes Places & crew on Back and keeps actions available when the list fills up.
+
+[Try the ride together](docs/PICKUP-TEST.md) · [Upgrade guide](VICE-LIFE.md). Direct patches from Alphas 16 through 26 are in [downloads](downloads/). The previous public build was Alpha 20. The milestones below from 21 through 26 are included in this release. Two-client gameplay verification is pending.
+
+## 0.29.0-alpha.26 · Coffee break
+
+- City Guide 0.10.0 lets friends share coffee at a food stop, share an existing packed order in the world or hand over a second key at Room 8. Offers are addressed to one person and expire. A served packed meal uses one saved order. Sharing never charges either player. The short poses are cosmetic.
+- Co-op Deliveries 1.8.0 shows the next route and pay after a completed standard run once the crew is eligible. The leader still accepts the work.
+- Dealership 1.1.4 opens the matching live listing when City Guide identifies a nearby shared car. Wardrobe 0.4.2 opens fitting visits on clothing when supported and keeps preview controls out of the way until needed.
+- Suncoast 0.13.2 adds nearby crew joining, dispatch at the approved bay and on-car story actions for the lunch box, damage record, pickup and route. Terms, signature, withdrawal and transaction checks stay in place.
+- [Two-player playtest](docs/BREAK-TEST.md). No new database schema or story wallet changes. Direct upgrades cover Alpha 16 through 25.
+
+## 0.28.0-alpha.25 · Meet back here
+
+City Guide 0.9.0 adds a two-person getaway around the game’s shared shop scene. Both players opt in at a private regroup spot. The driver can signal with the horn. Pickup, departure, waiting out the highest reported wanted level, navigation home and the final recap happen in the world. A manual fallback is labelled. Suncoast 0.13.1 reports active crew membership to City Guide so it can avoid overlapping a recovery. No payout, balance writes, wanted changes or permanent records.
+
+Delivery partners between runs can share a public City Guide stop and accept directions by facing each other. Changing destinations invalidates an old choice. Home and parking locations remain private. Street prompts return when the crew finishes or cancels.
+
+## 0.27.0-alpha.24 · Roadside assistance
+
+Suncoast 0.13.0 adds an empty-tank transfer, physical service at the hood, optional damage repair and rollover assistance. The escort starts the work. The vehicle holder’s game handles supported native controls. Shared-object checks and a stationary hold protect crew vehicles. Target prompts cover transfer invitations, joining, placing the car and on-foot sign-offs. Older calls retain their board controls. No new fees, payments or databases.
+
+## 0.26.0-alpha.23 · Fuel stop
+
+Suncoast 0.12.0 assigns plates to physical recovery cars, including the file digits for the first two calls. Choose a direct transfer or add a station on eligible routes. The assigned driver can request a company fill with the horn or the board. Both players get the next GPS leg. Ellis’s slip can show body condition at both ends and newly damaged doors and windows. Older receipts still load. Vehicle observations have no effect on simulated fees, rep or release.
+
+Co-op Deliveries 1.7.0 adds a private wallet check in the Vice Life phone tile. It reads the existing Online balance and can compare local game values when available. The check leaves the economy and server configuration untouched. [Playtest and limitations](docs/FLEET-TEST.md).
+
+## 0.25.0-alpha.22 · Picking up parts
+
+Co-op Deliveries 1.6.0 replaces the loose robbery duffel with a stock kit bag. The game handles a brief squat at pickup and a standing inspection at the car and counter. The server retires the pickup prompt at once, allows a short reach before attaching the bag, and keeps driving and payments independent of animation playback. Try `/yard sample` near Mari without a partner. The bag fit and game motions still need a visual check. The Alpha 21 upgrade changes three delivery files.
+
+## 0.24.0-alpha.21 · Showroom offers
+
+Dealership 1.1.3 waits briefly between rapid price checks, shows the remaining offer time and lets you recover a missing or expired price in place. A refreshed offer flags changes in price or sale proceeds. Returning to the catalog restores your position. The review sheet can request a receipt after submission without sending another trade. The four changed runtime files contain only the manifest and browser interface. Server trade rules, wallet code and the game keyboard bridge are unchanged.
+
 ## 0.23.0-alpha.20 · Take a job together
 
 City Guide 0.8.0 and Co-op Deliveries 1.5.0 add invitations, matching route quotes, leader dispatch and repeat offers to the in-game player interaction list. Both players can stay out of the delivery menu. Only the existing delivery service can start a run or submit pay. Stale actions clear when the trip begins. The shortcut steps aside during other activities and nearby shared robberies.
 
 This public alpha includes the earlier local builds. Hosts on Alpha 1 should read the [upgrade instructions](VICE-LIFE.md#upgrading-an-existing-server) before installing. The [two-player check](docs/STREET-TEST.md) covers the new controls. No change to the underlying shop reward, Online wallet or story missions.
 
-## 0.22.0-alpha.19 · In the street · Local candidate
+## 0.22.0-alpha.19 · In the street
 
 City Guide 0.7.0 adds face-to-face invitations and contextual choices for dinner, Sunset Doubles, the pier and The One Pin Club. Look at your partner and use the normal targeting controls. Each choice reuses the same seats, consent, storage and private clues as the card. Existing menus still work. During a delivery, in a car or when one of you has wanted stars, the friend actions step aside.
 
 At convenience stores a saved coffee counter becomes an interaction spot. The game keeps its own clerk. A nearby native shop event briefly silences shopping and friend prompts. Optional local **/shopcheck** reads the shared site signal. FasterMP and the game still handle the entire robbery. There is no new reward or change to the police. [Test on two PCs](docs/STREET-TEST.md).
 
-## 0.21.0-alpha.18 · The One Pin Club · Local candidate
+## 0.21.0-alpha.18 · The One Pin Club
 
 City Guide 0.6.0 adds a two-visit story to Sunset Doubles. Keep the last frame with one surviving pin by mutual agreement. Meet again with the same partner. The player who threw the original return, including a passed ball, now calls the pin for their friend. Each story gets one separate shot and one saved outcome. A second vote can hang a private Chronicle clipping. Either friend can take it down or forget the story. The old game and the new rack stay intact.
 
 Requires no new resource, venue survey, client patch or money. Older frames without a recorded return thrower do not create stories. Direct City Guide patches cover Alpha 16 and 17. See the [joint guide](docs/SUNSET-TEST.md) and [verification notes](docs/CLUB-NOTES.md).
 
-## 0.20.0-alpha.17 · The Second Sunset · Local candidate
+## 0.20.0-alpha.17 · The Second Sunset
 
 Sunset Doubles gives two friends separate clues and one saved score. Point out a spare without voice, hand off a ball or play solo. The longer outing adds the diner, a public pier and one private keepsake.
 
-## 0.19.0-alpha.16 · Two keys, one lamp · Local candidate
+## 0.19.0-alpha.16 · Two keys, one lamp
 
 Share a doorstep in Free Roam. Offer a second key, leave the porch light on and bring coffee or supper home for your partner. Each resident keeps their own closet and parking bay. Bring out an owned car at a clear bay through Online.
 
-## 0.18.0-alpha.15 · Cut and cloth · Local candidate
+## 0.18.0-alpha.15 · Cut and cloth
 
 City Guide adds 18 approximate salon destinations. Use the game’s chair if available. The wardrobe keeps the original 2,347 free choices and adds 623 shirts, hoodies and shorts for Online cash. A purchase is private to one player.
 
-## 0.17.0-alpha.14 · A familiar face · Local candidate
+## 0.17.0-alpha.14 · A familiar face
 
 My ID adds a private character to the wardrobe. Preview everyday, nightlife, sport and tailored presets, dress your chosen character, then save a manual or automatic return. Individual face sculpting and custom body assembly are outside this build.
 
-## 0.16.0-alpha.13 · Meet at the door · Local candidate
+## 0.16.0-alpha.13 · Meet at the door
 
 - Slinger Southside exposed a problem shared by all approximate shop pins. City Guide now uses those coordinates for navigation only. Stand still on the sidewalk to visit from the phone. Only a saved entrance or clerk gets a sign in the world.
 - Admins can set, move or retire a shared entrance from the phone. Each spot uses the host's position at confirmation. The server checks location, permission and the current shop, then saves it separately from any clerk.
 - Accepted meetups show when a partner arrives and when the pair meet. Walk away from a meetup using **Leave meetup & clear stop**. Arrival releases your City Guide route and preserves a newer personal waypoint.
 - The four-file upgrade changes only `vice-places`. See the [two-player check](docs/CITY-TEST.md) and [operator guide](VICE-LIFE.md).
 
-## 0.15.0-alpha.12 · Around town · Local candidate
+## 0.15.0-alpha.12 · Around town
 
 - City Guide adds an in-game phone directory, live dealer locations, eight approximate fitting-room stops, optional host-placed clerks and an on-foot shortcut to the existing menus.
 - A delivery crew between jobs can share a shop. Only the partner's acceptance sets their route. Parking pins remain private and expire on disconnect.
 - See your own Online garage, confirm an appearance save for the car you brought out at a dealer and check a nearby shared car's condition. Online still handles saving, trades and retrieval.
 - Direct upgrade packages support Alpha 10 and Alpha 11. See [Around town for two](docs/CITY-TEST.md) and the [host guide](VICE-LIFE.md).
 
-## 0.14.0-alpha.11 · Meet me at the trunk · Local candidate
+## 0.14.0-alpha.11 · Meet me at the trunk
 
 - Use the Vice Life tile on the game phone to find work, invite a partner, accept an invitation, check your current assignment and see your personal Online balance and latest delivery receipt. The phone has no payment controls.
 - Stand behind the parked crew car for two seconds to load or unload. The driver’s game can animate a readable, closed trunk. An accidental seat entry pauses the handoff. Step out beside the same parked car to recover the bag.
 - The game map and local street names guide the drive. Near the stop the delivery panel returns automatically. Native cards announce route and crew changes. You can still use car targeting and `/yard use`.
 - Upgrading Alpha 10 changes eight files in `coop-deliveries` only. Payment logic, settings and storage are unchanged. See the [one-trip test](docs/YARD-TEST.md).
 
-## 0.13.0-alpha.10 · A pump for Ellis · Local candidate
+## 0.13.0-alpha.10 · A pump for Ellis
 
 - Courier service 1.3.0 adds a persistent dispatch location, on-foot invitations, a shared bag, dedicated driver and runner tasks, and a customer at Tequesta. The existing board still offers ordinary courier routes.
 - Server checks bind the job to the same crew and vehicle through pickup, travel, unloading and delivery. A missed interaction can be retried nearby with `/yard use`. The existing Online payment ledger records one receipt per crew member and carries each player's parts tally.
 - The Alpha 9 upgrade changes only six delivery files. See the [two-player parts run](docs/YARD-TEST.md). Native presentation and the drive still need testing on two PCs.
 
-## 0.12.0-alpha.9 · On the road · Local candidate
+## 0.12.0-alpha.9 · On the road
 
 - **Courier service 1.2.0** adds a shared offer, cargo descriptions, automatic GPS, arrival and loading progress, and personal payment status. Each eligible player still earns the full fee through Online.
 - **Suncoast 0.11.0** adds optional solo and escort transfers. A clear parking space starts a point-to-point drive. Automatic pickup, parking and handoff lead to a simulated slip and company rep. The six story cases remain available. The host’s saved story lot stays intact.

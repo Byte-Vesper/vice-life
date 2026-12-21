@@ -1,6 +1,8 @@
 -- Southside dispatch owns one bag. The crew retains its own car throughout.
 PartsYard={}
-local BAG="cc8b2ec5037e818d" -- stock carry bag, FasterMP p11.202 stash_bag.rs
+-- Parts kit candidate from Kerosene's stock list, prop_am_com_bag_firstaid_01a.
+-- The raw player duffle is limp without the game's stolen-goods task.
+local BAG="b3d251bab367eb1b"
 local function point(v)
     if type(v)~="table" then return false end
     for _,k in {"x","y","z"} do
@@ -55,7 +57,75 @@ function PartsYard.new(api)
         local pt=site or origin
         net.emit(id,"coop:yard",{x=pt.x,y=pt.y,z=pt.z,label=if site then "Suncoast • Southside" else "Southside Xero • Yard site",pin=pin==true,open=site~=nil})
     end
+    local function hands(r,runner)
+        r.lift=nil
+        erase(prop,"remove",r.bag);r.bag=nil
+        erase(props,"detach",r.heldBag);r.heldBag=nil
+        if runner then r.heldBag=make(props,"attach",runner,BAG,"right_hand",{x=0.04},{y=90}) end
+    end
+    local function ground(r)
+        r.bag=make(prop,"place",{model="0x"..BAG,x=loading.x,y=loading.y,z=loading.z,
+            zone=0,solid=false,frozen=true,interact="Pick up the parts bag",data={job=r.id}})
+    end
+    local function gesture(src,action,pt,hold)
+        -- Only a direction and an action. Never ask the runner to grant custody.
+        local runner=player(src)
+        local heading
+        if runner and point(runner.pos) and pt and dist(runner.pos,pt,true)>0.15 then
+            heading=math.deg(math.atan2(runner.pos.x-pt.x,pt.y-runner.pos.y))%360
+        end
+        pcall(net.emit,src,"coop:gesture",{action=action,heading=heading,hold=hold})
+    end
+    local function lift(r,src,valid)
+        gesture(src,"pick",loading)
+        -- Disarm the prompt now. Leave the kit in place for the reach, then
+        -- exchange the two visual handles. A quick load/seat/clear retires this token.
+        local token={}
+        r.lift=token
+        local function finish()
+            if r.lift~=token then return end
+            local p=player(src)
+            local eligible=present(p) and now()<=(r.expires or r.untilTime) and valid(p) and p.car==false
+            hands(r,if eligible then src else nil)
+        end
+        if not (r.bag and set_timeout and try(prop,"set",r.bag,{interact=false})
+            and pcall(set_timeout,780,finish)) then finish() end
+    end
+    -- One optional fitting at the idle yard. It has no crew, job or receipt.
+    local sample
+    local function endSample()
+        if not sample then return end
+        hands(sample,nil);sample=nil
+    end
+    local function sampleBag(p)
+        if not site or not initialized or writing or active or not foot(p) or dist(p.pos,site)>6 then
+            return say(p.id,"Stand on foot by Mari when the parts bay is free.")
+        end
+        if sample then return say(p.id,"A practice bag is already out. It clears shortly.") end
+        local s={id="sample",owner=p.id,key=p.key,untilTime=now()+30}
+        sample=s
+        local function watch()
+            if sample~=s then return end
+            local who,crew=player(s.owner),api.crew(s.owner)
+            if (crew and crew.run) or now()>=s.untilTime or not present(who) or who.key~=s.key or who.car~=false or dist(who.pos,site)>16
+                or not pcall(set_timeout,400,watch) then endSample() end
+        end
+        watch()
+        if not sample then return say(p.id,"Practice unavailable.") end
+        ground(s)
+        if not s.bag then endSample();return say(p.id,"Practice bag unavailable.") end
+        say(p.id,"Practice · Pick up the bag beside Mari within 30 seconds. It clears after 8 seconds. No job or pay.")
+    end
+    local function trySample(src)
+        local s,p,crew=sample,player(src),api.crew(src)
+        if crew and crew.run then return end
+        if not s or s.owner~=src or not foot(p) or p.key~=s.key or s.taken or now()>=s.untilTime then return end
+        if dist(p.pos,loading)>3 then return say(src,"Move closer to the practice bag beside Mari.") end
+        s.taken=true;s.untilTime=now()+8
+        lift(s,src,function(who) return sample==s and who.key==s.key and dist(who.pos,site)<=16 end)
+    end
     local function activate(pt)
+        endSample()
         erase(target,"remove",recovery);erase(target,"remove",desk);erase(npc,"remove",mari)
         site={x=pt.x,y=pt.y,z=pt.z,heading=pt.heading,name="Southside"}
         local turn=math.rad(pt.heading)
@@ -137,20 +207,12 @@ function PartsYard.new(api)
         erase(target,"remove",r.handle)
         r.handle=nil
     end
-    local function hands(r,runner)
-        erase(props,"detach",r.heldBag);r.heldBag=nil
-        if runner then r.heldBag=make(props,"attach",runner,BAG,"right_hand",{x=0.04},{y=90}) end
-    end
-    local function gesture(id)
-        net.emit(id,"coop:gesture",{})
-    end
     function self.clear(c)
         if active~=c then return end
         local r=c.run
         active=nil
         unhook(r);hands(r,nil)
-        erase(prop,"remove",r.bag);erase(npc,"remove",r.ellis)
-        r.bag=nil;r.ellis=nil
+        erase(npc,"remove",r.ellis);r.ellis=nil
     end
     local function hook(c,action)
         local r=c.run
@@ -174,7 +236,7 @@ function PartsYard.new(api)
         r.phase=phase
         if phase=="load" then
             hook(c,"Load the parts bag")
-            -- Retire the bag marker as soon as it's in the runner's hand.
+            -- The runner can head for the car as soon as the pickup is accepted.
             local o=park(player(c.ids[1]),r,false)
             local pt=rear(o) or (o and table.clone(o.pos))
             if pt then pt.name="Crew car";api.mark(c,pt,"Load") end
@@ -193,10 +255,10 @@ function PartsYard.new(api)
     end
     function self.begin(c)
         local r=c.run
+        endSample()
         active=c
         r.field=true;r.phase="collect";r.length=dist(site,drop,true)
-        r.bag=make(prop,"place",{model="0x"..BAG,x=loading.x,y=loading.y,z=loading.z,
-            zone=0,solid=false,frozen=true,interact="Pick up the parts bag",data={job=r.id}})
+        ground(r)
         api.mark(c,loading,"Southside",true)
         -- Both players get the same fee and their own objective on the HUD.
         api.progress(c)
@@ -217,12 +279,20 @@ function PartsYard.new(api)
         local car=park(driver,r,false)
         if not car then return say(src,"Your driver must park a shared car within 18 m of Mari and stay at the wheel.") end
         r.truck=car.id;r.model=car.model
-        erase(prop,"remove",r.bag);r.bag=nil
-        gesture(src);hands(r,src)
         stage(c,"load")
+        lift(r,src,function(who)
+            if active~=c or c.run~=r or not api.valid(c) or r.phase~="load" or r.recover then return false end
+            -- A quick seat entry can fall entirely between the one-second polls.
+            if who.car then
+                r.recover=true;resetHold(r);unhook(r)
+                api.progress(c)
+                return false
+            end
+            return true
+        end)
     end
 
-    local function handleCar(c,src)
+    local function handleCar(c,src,fromHold)
         if not road(c) or src~=c.ids[2] then return end
         local r=c.run
         if r.recover then return say(src,"Step out beside the parked car to get the bag back.") end
@@ -232,9 +302,10 @@ function PartsYard.new(api)
             return say(src,"Stand beside the original car with your driver parked at the stop.")
         end
         if r.phase=="load" then
-            gesture(src);hands(r,nil)
+            hands(r,nil)
             stage(c,"drive")
-            -- The destination becomes the active route on both clients.
+            -- Send a manual interaction after the new route clears the old pose.
+            if not fromHold then gesture(src,"load",o.pos) end
         elseif r.phase=="unload" then
             -- Use the runner's street level, never the map's display altitude.
             -- Stand on the pavement side of the car so the customer faces the door.
@@ -245,8 +316,9 @@ function PartsYard.new(api)
             r.counter={name="Ellis",x=runner.pos.x+x*3.6,y=runner.pos.y+y*3.6,z=runner.pos.z,
                 heading=math.deg(math.atan2(x,-y))%360}
             r.ellis=clerk(r.counter,true)
-            gesture(src);hands(r,src)
+            hands(r,src)
             stage(c,"give")
+            if not fromHold then gesture(src,"unload",o.pos) end
         end
     end
     local function give(c,src)
@@ -258,7 +330,7 @@ function PartsYard.new(api)
             or dist(car.pos,r.counter)>12 or now()-r.started<r.length/COOP.fastest then
             return say(src,"Stand by Ellis with your driver parked in the original car near the pin.")
         end
-        gesture(src)
+        gesture(src,"give",r.counter)
         -- The existing payout removes the run before queuing either wallet request.
         api.pay(c,r)
     end
@@ -348,9 +420,10 @@ function PartsYard.new(api)
                 resetHold(r)
             elseif not r.since or dist(o.pos,r.origin)>0.35 or dist(at,r.anchor)>0.45 then
                 r.since=now();r.origin=table.clone(o.pos);r.anchor=at
+                gesture(runner.id,r.phase,o.pos,true)
             elseif now()-r.since>=2 then
                 resetHold(r)
-                return handleCar(c,runner.id)
+                return handleCar(c,runner.id,true)
             end
         end
         api.progress(c)
@@ -398,6 +471,7 @@ function PartsYard.new(api)
         if c and c==active and id and c.run.ellis==id then give(c,src) end
     end)
     on("prop_interact",function(src,id,data)
+        if sample and id and id==sample.bag and data and data.job==sample.id then return trySample(src) end
         local c=api.crew(src)
         if c and active==c and id and c.run.bag==id and c.run.phase=="collect" and data and data.job==c.run.id then collect(c,src) end
     end)
@@ -422,7 +496,12 @@ function PartsYard.new(api)
         local v=args[1]
         if v=="open" or v=="move" then return commission(p,v=="move") end
         local c=api.crew(src)
+        if v=="sample" then
+            if c and c.run then return say(src,"Finish your delivery before trying the practice bag.") end
+            return sampleBag(p)
+        end
         if v=="use" then
+            if sample and sample.owner==src and not sample.taken and not (c and c.run) then return trySample(src) end
             if not c or not c.run then return dispatch(src) end
             if not road(c) then return say(src,"Use /coop status for this delivery.") end
             local phase=c.run.phase
@@ -435,8 +514,9 @@ function PartsYard.new(api)
         mapSite(src,true)
         if site then return say(src,"Meet Mari on foot with your partner. Bring a shared car. Use /yard use if a prompt is missing.") end
         say(src,if is_admin(src) then "At Southside Xero stand on flat paving, leave 3 m clear on your right, then /yard open once." else "Meet your host at Southside Xero to open dispatch.")
-    end,{help="Find the Southside parts run",usage="/yard [use]"})
+    end,{help="Find the Southside parts run",usage="/yard [use|sample]"})
     on("resource_stopping",function()
+        endSample()
         if active then self.clear(active) end
         erase(target,"remove",desk);erase(target,"remove",recovery);erase(npc,"remove",mari)
     end)

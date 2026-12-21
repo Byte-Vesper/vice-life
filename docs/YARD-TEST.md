@@ -1,4 +1,14 @@
-# Vice Life Alpha 11 · Meet me at the trunk
+# Vice Life Alpha 22 · Pick up the parts
+
+## Quick check on your own
+
+Use **/yard** to find Mari in Free Roam. When the bay is free, stand on foot near her and type **/yard sample**. The practice bag appears three metres to her right. Stand close, face it and use the pickup prompt within 30 seconds. If the prompt is missing, use **/yard use** beside the bag.
+
+Watch for one bag on the ground during the reach and one in your hand as you stand up. Check the shape, handle alignment and any markings. Walk a few steps. The pose should release, and the bag should clear after eight seconds. If another player is there, compare what each of you sees. No crew, route, receipt or money change is expected.
+
+If the pose is missing, check F9 for **coop: parts pick**. A line ending in **playing** means the game reported the scenario running. **Unconfirmed** means the runner stopped, the game ended the action early or the scenario never reported playback. A short clip of the pickup is enough to check the actual lift and fit.
+
+## On the next trip
 
 **One paid trip for two in Free Roam.** Use an ordinary shared road car with a trunk. Bring a second car for the runner to follow in. You can swap roles from the last trip. Leave any recovery vehicle out of this run. The goal is to finish with the game phone, the map and the people at each end.
 
@@ -21,7 +31,7 @@ Meet on foot near Mari. The driver talks to her once to take the call. If you co
 | Park within 18 m of Mari. Stay at the wheel and leave space behind the car. | Pick up the bag beside Mari. Stand still at **Load here** behind the car for two seconds. |
 | Watch for the route to Tequesta. | Wait for the bag to leave your hand and the new route to appear before following in your own car. |
 
-The trunk may move briefly if the car supports it. **The new route confirms loading.** If you accidentally sit down with the bag, step out beside the same parked car and wait a moment. No need to trigger this deliberately.
+Watch whether the runner turns to the trunk during the hold and whether both screens agree about when the bag leaves their hand. The trunk may move briefly if the car supports it. **The new route confirms loading.** If you accidentally sit down with the bag, step out beside the same parked car and wait a moment. No need to trigger this deliberately.
 
 ## 3 · Let the map guide you
 

@@ -11,7 +11,47 @@ end
 local stages={collect="Pick up the bag",load="Load at the car",drive="Drive to Tequesta",
     unload="Unload at the car",give="Deliver to Ellis"}
 local states={submitted="Submitted",settled="Settled",review="Check with host",owed="Unsubmitted",processing="Saving"}
+-- This screen observes only. Online and FasterMP's wallet resource own any
+-- future reconciliation. A matching pair of samples cannot prove settlement.
+local function amount(v)
+    return type(v)=="number" and v>=0 and v<1e15 and v%1==0
+end
+local function compare(line,online,accounts)
+    line("Wallet check  /  Read only")
+    line(if amount(online) then "Online wallet  $"..online else "Online balance unavailable")
+    if not wallet or type(wallet.get)~="function" then
+        line("Game wallet API unavailable")
+        line("Online payments only")
+        return
+    end
+    local ok,bank,hand,stash=pcall(function()
+        return wallet.get("bank"),wallet.get("cash"),wallet.get("stash")
+    end)
+    if not ok or not amount(bank) or not amount(hand) or not amount(stash) or not amount(hand+stash) then
+        line("Game balances unavailable")
+        return
+    end
+    line("BuckMe  $"..bank)
+    line("Cash in hand  $"..hand)
+    line("Stash  $"..stash)
+    if not amount(online) then return end
+    line(if bank==online then "Bank amounts match" else "Bank amounts differ")
+    if not accounts or accounts.bank~=online or now()-accounts.time>30 then
+        line("Waiting for a recent pocket update")
+    else
+        line("Online pocket  $"..accounts.cash)
+        line(if accounts.cash==hand+stash then "Cash + stash match pocket" else "Cash + stash differ from pocket")
+    end
+    line("Snapshot only. No money moved.")
+end
 function DeliveryPhone.new(api)
+    local accounts,checking=nil,false
+    net.on("wallet:accounts",function(snapshot)
+        accounts=nil
+        if type(snapshot)=="table" and amount(snapshot.bank) and amount(snapshot.cash) and now then
+            accounts={bank=snapshot.bank,cash=snapshot.cash,time=now()}
+        end
+    end)
     local id,stopped,opened=nil,false,false
     local session,seq,updated=0,0,0
     local requested,refreshAt,allowedAt=0,0,0
@@ -37,10 +77,10 @@ function DeliveryPhone.new(api)
     end
     local function dismiss()
         if opened then pcall(show,{"Checking dispatch..."},{},nil) end
-        opened=false;actions={};stamp=nil
+        checking=false;opened=false;actions={};stamp=nil
     end
     local function close()
-        stopped=true;dismiss()
+        stopped=true;accounts=nil;dismiss()
         if id then
             pcall(phone.capture,id,false)
             pcall(phone.app_remove,NAME)
@@ -53,6 +93,13 @@ function DeliveryPhone.new(api)
             if #rows>=11 then return end
             table.insert(rows,short(text,38))
             if verb then verbs[#rows]=verb end
+        end
+        if not s.free then checking=false;accounts=nil end
+        if checking then
+            compare(line,s.wallet,accounts)
+            line("Back to shift & crew","shift")
+            show(rows,verbs,s.stamp)
+            return
         end
         if s.notice then line(s.notice) end
         if not s.free then
@@ -76,7 +123,7 @@ function DeliveryPhone.new(api)
         else
             line("Southside  /  2 people")
         end
-        if s.free then line(if s.wallet~=nil then "Online wallet  $"..s.wallet else "Online wallet unavailable") end
+        if s.free then line(if amount(s.wallet) then "Wallet check  /  $"..s.wallet else "Wallet check  /  Unavailable","wallet") end
         if not s.ready then line("Receipt storage offline")
         elseif s.receipt then
             local r=s.receipt
@@ -119,7 +166,7 @@ function DeliveryPhone.new(api)
     end
 
     local function begin()
-        session+=1;seq=0;updated=0;opened=true
+        checking=false;session+=1;seq=0;updated=0;opened=true
         show({"Checking dispatch..."},{},nil)
         request()
     end
@@ -140,8 +187,14 @@ function DeliveryPhone.new(api)
             elseif e.kind=="select" and e.list and opened and type(e.index)=="number" then
                 local verb=actions[e.index+1]
                 if verb and now()>=allowedAt and updated==seq then
-                    request(verb)
-                    show({"Checking crew..."},{},nil)
+                    if verb=="wallet" or verb=="shift" then
+                        checking=verb=="wallet"
+                        request()
+                        show({"Checking..."},{},nil)
+                    else
+                        request(verb)
+                        show({"Checking crew..."},{},nil)
+                    end
                 end
             end
         end
