@@ -1,0 +1,391 @@
+{
+  "sources": [
+    "docs/SUNSET-NOTES.md",
+    "resources/vice-places/lane.luau"
+  ],
+  "origin": "The GDD supplies the reach sets, scoring and the 30-point solution. The nine opening leaves below are proposed sample cards. Replace them and their expected results together if the design changes.",
+  "line_order": [
+    "left",
+    "middle",
+    "right"
+  ],
+  "spare_reach": {
+    "left": [
+      2,
+      4,
+      7,
+      8
+    ],
+    "middle": [
+      1,
+      5,
+      8,
+      9
+    ],
+    "right": [
+      3,
+      6,
+      9,
+      10
+    ]
+  },
+  "after_opener_by_frame": [
+    {
+      "frame": 1,
+      "left": [
+        3,
+        6,
+        10
+      ],
+      "middle": [
+        2,
+        3,
+        10
+      ],
+      "right": [
+        4,
+        5,
+        7
+      ]
+    },
+    {
+      "frame": 2,
+      "left": [
+        1,
+        2,
+        4
+      ],
+      "middle": [
+        1,
+        5,
+        9
+      ],
+      "right": [
+        3,
+        5,
+        6
+      ]
+    },
+    {
+      "frame": 3,
+      "left": [
+        5,
+        6,
+        10
+      ],
+      "middle": [
+        1,
+        2,
+        7
+      ],
+      "right": [
+        2,
+        4,
+        7
+      ]
+    }
+  ],
+  "frame_columns": [
+    "frame",
+    "opener",
+    "return",
+    "standing_after_both",
+    "score"
+  ],
+  "frame_examples": [
+    [
+      1,
+      "left",
+      "left",
+      [
+        3,
+        6,
+        10
+      ],
+      7
+    ],
+    [
+      1,
+      "left",
+      "middle",
+      [
+        3,
+        6,
+        10
+      ],
+      7
+    ],
+    [
+      1,
+      "left",
+      "right",
+      [],
+      10
+    ],
+    [
+      1,
+      "middle",
+      "left",
+      [
+        3,
+        10
+      ],
+      8
+    ],
+    [
+      1,
+      "middle",
+      "middle",
+      [
+        2,
+        3,
+        10
+      ],
+      7
+    ],
+    [
+      1,
+      "middle",
+      "right",
+      [
+        2
+      ],
+      9
+    ],
+    [
+      1,
+      "right",
+      "left",
+      [
+        5
+      ],
+      9
+    ],
+    [
+      1,
+      "right",
+      "middle",
+      [
+        4,
+        7
+      ],
+      8
+    ],
+    [
+      1,
+      "right",
+      "right",
+      [
+        4,
+        5,
+        7
+      ],
+      7
+    ],
+    [
+      2,
+      "left",
+      "left",
+      [
+        1
+      ],
+      9
+    ],
+    [
+      2,
+      "left",
+      "middle",
+      [
+        2,
+        4
+      ],
+      8
+    ],
+    [
+      2,
+      "left",
+      "right",
+      [
+        1,
+        2,
+        4
+      ],
+      7
+    ],
+    [
+      2,
+      "middle",
+      "left",
+      [
+        1,
+        5,
+        9
+      ],
+      7
+    ],
+    [
+      2,
+      "middle",
+      "middle",
+      [],
+      10
+    ],
+    [
+      2,
+      "middle",
+      "right",
+      [
+        1,
+        5
+      ],
+      8
+    ],
+    [
+      2,
+      "right",
+      "left",
+      [
+        3,
+        5,
+        6
+      ],
+      7
+    ],
+    [
+      2,
+      "right",
+      "middle",
+      [
+        3,
+        6
+      ],
+      8
+    ],
+    [
+      2,
+      "right",
+      "right",
+      [
+        5
+      ],
+      9
+    ],
+    [
+      3,
+      "left",
+      "left",
+      [
+        5,
+        6,
+        10
+      ],
+      7
+    ],
+    [
+      3,
+      "left",
+      "middle",
+      [
+        6,
+        10
+      ],
+      8
+    ],
+    [
+      3,
+      "left",
+      "right",
+      [
+        5
+      ],
+      9
+    ],
+    [
+      3,
+      "middle",
+      "left",
+      [
+        1
+      ],
+      9
+    ],
+    [
+      3,
+      "middle",
+      "middle",
+      [
+        2,
+        7
+      ],
+      8
+    ],
+    [
+      3,
+      "middle",
+      "right",
+      [
+        1,
+        2,
+        7
+      ],
+      7
+    ],
+    [
+      3,
+      "right",
+      "left",
+      [],
+      10
+    ],
+    [
+      3,
+      "right",
+      "middle",
+      [
+        2,
+        4,
+        7
+      ],
+      7
+    ],
+    [
+      3,
+      "right",
+      "right",
+      [
+        2,
+        4,
+        7
+      ],
+      7
+    ]
+  ],
+  "match_rule": "Take one row per frame and sum the scores. No bonuses. Every completed game reaches the pier.",
+  "all_paths": 729,
+  "expected_games_by_score": {
+    "21": 48,
+    "22": 96,
+    "23": 140,
+    "24": 156,
+    "25": 128,
+    "26": 88,
+    "27": 47,
+    "28": 19,
+    "29": 6,
+    "30": 1
+  },
+  "perfect_route": [
+    [
+      "left",
+      "right"
+    ],
+    [
+      "middle",
+      "middle"
+    ],
+    [
+      "right",
+      "left"
+    ]
+  ]
+}

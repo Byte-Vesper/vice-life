@@ -17,7 +17,7 @@ save(1,"Repeated while pending",look,11);assert(sent[#sent].data.ok==false,"Conc
 queue[1]();table.remove(queue,1);deferWrites=false
 assert(sent[#sent].data.ok==true and sent[#sent].data.requestId==10 and #sent[#sent].data.looks==before+1)
 local outfit={items={}}
-for _,category in {"Tops","Trousers","Shoes"} do for id,piece in GARMENTS do if piece.category==category and piece.gender==2 then table.insert(outfit.items,id);break end end end
+for _,category in {"Tops","Trousers","Shoes"} do for id,piece in GARMENTS do if not piece.price and piece.category==category and piece.gender==2 then table.insert(outfit.items,id);break end end end
 local clothed={model="05fe32fb3876d61d",preset="1234abcd",outfit=outfit}
 save(1,"Workshop",clothed,20);assert(#json.decode(rows.morgan).looks[4].outfit.items==3)
 handlers["wardrobe:equipped"](1,clothed)

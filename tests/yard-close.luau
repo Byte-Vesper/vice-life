@@ -1,0 +1,27 @@
+local pendingOffer=enterOffice(2)
+assert(pendingOffer.members[1].signed and pendingOffer.after==250 and pendingOffer.balance==6000 and pendingOffer.name=="Blue Hour")
+local before=yardWrites;local lastActionToken=boards[2].stamp
+yardWait=true;use(2,"ySign");try(2,"ySign",lastActionToken)
+assert(boards[2].yard.step=="wait" and #yardRows==before and yardWrites==before+1)
+yardWait=false;yardCallback();try(2,"ySign",lastActionToken)
+local newYard=boards[2].yard
+assert(newYard.deed==before+1 and newYard.balance==250 and newYard.till==0 and #yardRows==before+1)
+use(2,"yDeed");assert(boards[2].yard.members[1].pledge==6250 and boards[2].yard.members[2].pledge==5750)
+people[1]=awayFounder
+local partner=enterOffice(1)
+assert(partner.balance==5750 and partner.deed==newYard.deed and partner.till==0)
+use(2,"yHome");use(2,"yTake1");choice(2,"Invite for this job · Other")
+local temp=enterOffice(3)
+assert(temp.visitor and not temp.balance and not temp.till and not temp.members and not offeredTo(3,"yProjects"))
+use(3,"yJoin");use(2,"yHire");try(2,"yPost");assert(not offeredTo(2,"yPost"))
+use(3,"yProof");local old=boards[2].stamp;use(2,"yPost");try(2,"yPost",old)
+local posted=boards[2].yard
+assert(posted.till==475 and posted.balance==1000 and posted.slips[1].staff=="June Park" and posted.slips[1].wage==125)
+assert(boards[1].yard.balance==5750 and boards[3].yard.guest.pay==750 and not offeredTo(3,"yVisit1"))
+use(2,"yTake2");use(2,"yCrew");try(2,"yMatch1");assert(not offeredTo(2,"yPost"));use(2,"yCancel")
+assert(boards[1].yard.till==475)
+soloJob(1,"yRegular");soloJob(2,"yCrew")
+assert(boards[2].yard.till==1475 and boards[1].yard.balance==6350 and boards[2].yard.balance==2500)
+project(2,"phone");use(1,"yProjects");use(1,"yPlan_bay")
+assert(not boards[1].yard.members[2].voted);use(2,"yPlan_phone");use(1,"yVote")
+print("PASS: Deed closes once after an offline signature, $0 yard, single temporary guest paycheck, separate receipts and project revision")

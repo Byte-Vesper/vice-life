@@ -5,9 +5,10 @@ local active, preview, pending = false,nil,nil
 local lastRequest=-math.huge
 local requestSerial=0
 local appliedOutfit=nil
+local offer,asking=nil,nil
 local function note(text) if ui and ui.notify then ui.notify(text,6000) end end
 local function clear()
-    preview=nil
+    preview=nil;offer=nil;asking=nil
     pcall(peds.place,{})
     SendNUIMessage({type="look-preview",ready=false,message="Mannequin removed."})
 end
@@ -32,15 +33,20 @@ local function current()
     if not preset then return nil end
     return {model=model,preset=preset}
 end
-local function change(look,restore)
+local arrival,intervened,returned=nil,false,false
+local function change(look,restore,automatic)
     requestSerial+=1
-    pending={model=look.model,preset=look.preset,outfit=look.outfit,started=now(),phase="authorizing",id=requestSerial,restore=restore==true}
-    net.emit("wardrobe:authorize",{id=requestSerial,model=look.model,preset=look.preset,outfit=look.outfit})
+    pending={model=look.model,preset=look.preset,outfit=look.outfit,started=now(),phase="authorizing",id=requestSerial,restore=restore==true,arrival=automatic==true}
+    net.emit("wardrobe:authorize",{id=requestSerial,arrival=automatic==true,model=look.model,preset=look.preset,outfit=look.outfit})
     SendNUIMessage({type="look-applying",message="Checking that you are in free roam before changing your character."})
 end
 net.on("wardrobe:authorized",function(answer)
     if not pending or (not active and not pending.restore) or pending.phase~="authorizing" or answer.id~=pending.id then return end
     if not answer.ok then pending=nil;SendNUIMessage({type="look-applied",message=answer.message or "Character changes are unavailable."});return end
+    if pending.arrival then
+        local mine=me();local who=mine and player(mine.id)
+        if intervened or not who or who.car or active or (input and input.overlay_busy and input.overlay_busy()) then pending=nil;return end
+    end
     pending.phase="applying";pending.started=now()
     local look=current()
     if pending.model then
@@ -48,15 +54,37 @@ net.on("wardrobe:authorized",function(answer)
     else skin.reset() end
     clear();SendNUIMessage({type="look-applying",message="Applying your confirmed character preset."})
 end)
-local function open()
+net.on("wardrobe:arrive",function(person)
+    if not intervened and not returned and not active and not pending and type(person)=="table" and person.auto and allowed[person.model] then
+        arrival={person=person,at=now()}
+    end
+end)
+local function open(section)
+    intervened=true;arrival=nil
+    if pending and pending.arrival and pending.phase=="authorizing" then pending=nil end
     active=true
     SetNuiFocus(true,true)
-    local ok=pcall(SendNUIMessage,{type="look-open"})
+    local ok=pcall(SendNUIMessage,{type="look-open",section=if section=="saved" then "saved" else nil})
     if not ok then active=false;SetNuiFocus(false,false);return note("The wardrobe page could not open. Input focus has been released.") end
-    if preview then SendNUIMessage({type="look-preview",ready=preview.preset~=nil,clothing=preview.outfit~=nil,message="Existing mannequin preview. Apply it or cancel."}) end
+    if preview then SendNUIMessage({type="look-preview",items=preview.outfit and preview.outfit.items or nil,ready=preview.preset~=nil,clothing=preview.outfit~=nil,message="Existing mannequin preview. Apply it or cancel."}) end
     net.emit("wardrobe:list")
 end
+register_command("closet",function() open("saved") end,{help="Wear a personal saved look",usage="/closet"})
 register_command("wardrobe",open,{help="Character mannequin previews and saved looks",usage="/wardrobe"})
+RegisterNUICallback("person",function(data,cb)
+    if not active or pending or type(data)~="table" then return cb({ok=false}) end
+    if data.mode=="keep" then
+        local look=current()
+        if preview or not look or not look.model or not BODY_HINTS[look.model] then
+            return cb({ok=false,message="Apply a supported character and finish any preview before saving."})
+        end
+        look.name=data.name;look.auto=data.auto==true
+        net.emit("wardrobe:person","keep",look)
+    elseif data.mode=="wear" or data.mode=="auto" or data.mode=="forget" then
+        net.emit("wardrobe:person",data.mode,data.auto==true)
+    else return cb({ok=false}) end
+    cb({ok=true})
+end)
 RegisterNUICallback("close",function(_,cb) close();cb({ok=true}) end)
 RegisterNUICallback("list",function(_,cb) if active then net.emit("wardrobe:list") end;cb({ok=true}) end)
 RegisterNUICallback("preview",function(data,cb)
@@ -100,6 +128,28 @@ RegisterNUICallback("outfit-preview",function(data,cb)
     preview={model=look.model,basePreset=look.preset,started=now(),preset=nil,outfit={items=table.clone(data.items)}}
     SendNUIMessage({type="look-preview",ready=false,clothing=true,message="Dressing the mannequin. Check all three garments before applying."})
     cb({ok=true})
+end)
+RegisterNUICallback("quote",function(data,cb)
+    if not active or pending or not preview or not preview.outfit or not preview.preset or type(data)~="table" or data.checked~=true then
+        return cb({ok=false,message="Check the outfit on your mannequin first."})
+    end
+    offer=nil;asking=preview
+    net.emit("wardrobe:quote",{model=preview.model,preset=preview.basePreset,outfit=preview.outfit})
+    cb({ok=true})
+end)
+net.on("wardrobe:offer",function(data)
+    if active and preview and asking==preview and preview.outfit then
+        offer={preview=preview,token=data.token,at=now()};asking=nil
+        SendNUIMessage({type="look-offer",data=data})
+    end
+end)
+RegisterNUICallback("purchase",function(data,cb)
+    local last=offer;offer=nil
+    if not active or pending or not last or not preview or preview~=last.preview or now()-last.at>25
+        or type(data)~="table" or data.token~=last.token or data.checked~=true then
+        return cb({ok=false,message="Preview and check the price again."})
+    end
+    net.emit("wardrobe:buy",last.token);cb({ok=true})
 end)
 RegisterNUICallback("cancel",function(_,cb)
     if pending and pending.phase~="authorizing" then return cb({ok=false,message="The confirmed change is already applying. Wait for its result."}) end
@@ -151,12 +201,24 @@ net.on("wardrobe:restore",function(saved)
     if look and look.model==saved.model and (look.preset==saved.preset or (saved.observedPreset and nativePreset==saved.observedPreset)) then change(saved,true) end
 end)
 set_interval(500,function()
+    if arrival and not intervened then
+        local meNow=me();local who=meNow and player(meNow.id)
+        if now()-arrival.at>35 or active or pending then arrival=nil
+        elseif now()-arrival.at>=2 and who and who.pos and not who.car and not (IsNuiFocused and IsNuiFocused())
+            and not (input and input.overlay_busy and input.overlay_busy()) then
+            local person=arrival.person;arrival=nil;returned=true
+            local worn=current()
+            if person.outfit or not worn or worn.model~=person.model or worn.preset~=person.preset then
+                change(person,true,true)
+            end
+        end
+    end
     if preview then
         local states=peds.states()
         local presets=peds.presets()
         if states[1]=="here" and type(presets[1])=="string" and presets[1]~=preview.preset then
             preview.preset=presets[1]
-            SendNUIMessage({type="look-preview",ready=true,clothing=preview.outfit~=nil,message=if preview.outfit then "Inspect the mannequin. Confirm that the chosen top, trousers and shoes are all visible before applying." else "Mannequin ready. Apply this preset or cancel."})
+            SendNUIMessage({type="look-preview",items=preview.outfit and preview.outfit.items or nil,ready=true,clothing=preview.outfit~=nil,message=if preview.outfit then "Inspect the mannequin. Confirm that the chosen top, trousers and shoes are all visible before applying." else "Mannequin ready. Apply this preset or cancel."})
         elseif states[1]=="failed" or now()-preview.started>35 then
             clear();SendNUIMessage({type="look-preview",ready=false,message="This preview could not be made. Try another model."})
         end

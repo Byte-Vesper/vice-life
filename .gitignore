@@ -1,4 +1,8 @@
 /dist/
+/server-active.jpg
+/preflight.jpg
+/lunch-preview.jpg
+/locker-preview.jpg
 **/store.json
 **/data/
 **/*.db*

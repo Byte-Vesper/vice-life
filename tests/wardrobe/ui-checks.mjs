@@ -1,7 +1,7 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
 const all=[];
 class Element{constructor(){this.value='';this.children=[];this.hidden=true;this.disabled=false;this.dataset={};this.textContent='';all.push(this);}replaceChildren(...nodes){this.children=nodes;this.value=nodes[0]?.value||'';}append(...nodes){this.children.push(...nodes);}add(node){this.children.push(node);if(this.children.length===1)this.value=node.value;}setAttribute(){}click(){if(!this.disabled)return this.onclick?.();}}
-const ids=['panel','status','models','looks','category','search','save','base','apply','inspect','name','close','characters','saved-tab','catalog','saved','cancel','refresh','preview-status','clothing','clothing-tab','garment-controls','preview-outfit','body-info','checked','outfit-check'];
+const ids=[...fs.readFileSync('resources/friends-wardrobe/ui/index.html','utf8').matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 const nodes=Object.fromEntries(ids.map(id=>[id,new Element()])),events={},requests=[];
 let timeoutFn=null;
 const context={setTimeout:fn=>{timeoutFn=fn;return 1;},clearTimeout:()=>{timeoutFn=null;},document:{getElementById:id=>nodes[id],createElement:()=>new Element(),querySelectorAll:()=>all.filter(n=>n.dataset.change)},Option:function(text,value){this.text=text;this.value=value;},window:{addEventListener:(n,f)=>events[n]=f,confirm:()=>{throw Error('Native dialogs are disabled in FasterMP');}},GetParentResourceName:()=> 'friends-wardrobe',fetch:async(url,options)=>{requests.push({action:url.split('/').pop(),data:JSON.parse(options.body)});return {ok:true,json:async()=>({ok:true,pending:true})};}};
@@ -48,3 +48,40 @@ assert.equal(requests.at(-1).data.name,'Delete test');assert.equal(nodes.looks.c
 send({type:'look-saved',data:{requestId:80,ok:true,message:'Saved slot deleted.',looks:[{name:'Keep test',model:'0123456789abcdef'}]}});
 assert.equal(nodes.looks.children.length,1);assert.equal(nodes.looks.children[0].children[0].textContent,'Keep test');
 console.log('PASS: in-menu delete confirmation, cancel, duplicate clicks, committed list update, remaining slot and no native dialogs');
+
+send({type:'look-open'});nodes.search.value='';nodes.search.oninput();
+assert.match(nodes.count.textContent,/1–60 of 1,172/);nodes.next.click();
+assert.match(nodes.count.textContent,/61–120/);
+for(let i=0;i<18;i++)nodes.next.click();
+assert(nodes.next.disabled);assert.equal(nodes.models.children.length,32);
+assert.equal(nodes.models.children.at(-1).children[0].textContent,context.window.WARDROBE_MODELS.at(-1).name);
+nodes.search.value='no-such-model-000';nodes.search.oninput();assert(!nodes['no-match'].hidden&&nodes.prev.disabled);
+nodes['saved-tab'].click();send({type:'look-saved',data:{looks:{}}});
+assert(!nodes['empty-looks'].hidden&&nodes['saved-count'].textContent==='0 saved looks');
+console.log('PASS: wardrobe full catalog paging, filtered empty state and empty private collection');
+
+send({type:'look-open'});send({type:'look-preview',ready:false});send({type:'look-applied',message:'Ready'});
+nodes['person-body'].value='Women';nodes['person-style'].value='casual';nodes['try-face'].click();
+assert.equal(requests.at(-1).action,'preview');
+nodes.nickname.value='River';nodes['on-join'].checked=true;nodes['keep-person'].click();
+assert(!nodes['person-question'].hidden);nodes['confirm-person'].click();
+assert.equal(requests.at(-1).action,'person');assert.equal(requests.at(-1).data.name,'River');
+send({type:'look-saved',data:{person:{name:'River',auto:true},looks:[]}});
+assert.equal(nodes.resident.textContent,'River');nodes['auto-person'].click();assert.equal(requests.at(-1).data.auto,false);
+console.log('PASS: identity creator, local face preview, confirmation and manual return');
+send({type:'look-clothing',gender:2,name:'River'});
+nodes.collection.value='shop';nodes.collection.onchange();nodes['preview-outfit'].click();
+const tried=requests.at(-1).data.items;
+const picked=tried.filter(id=>context.window.WARDROBE_GARMENTS.find(c=>c.id===id).price);
+assert.equal(picked.length,2);
+send({type:'look-preview',ready:true,items:tried,clothing:true,message:'Preview ready'});
+assert(!nodes.checkout.hidden&&nodes.apply.disabled);
+nodes.checked.checked=true;nodes.price.click();assert.equal(requests.at(-1).action,'quote');
+const totalCost=picked.reduce((n,id)=>n+context.window.WARDROBE_GARMENTS.find(c=>c.id===id).price,0);
+send({type:'look-offer',data:{token:78,items:picked,cost:totalCost,before:320,place:'Slinger'}});
+assert(nodes.total.textContent.includes('$'+(320-totalCost)));
+nodes.purchase.click();nodes.purchase.click();
+assert.equal(requests.filter(r=>r.action==='purchase').length,1);
+send({type:'look-saved',data:{bag:{owned:Object.fromEntries(picked.map(id=>[id,true])),last:{number:1,cost:totalCost}},looks:[]}});
+assert(nodes.checkout.hidden&&!nodes.apply.disabled);
+console.log('PASS: boutique cart, preview lock, wallet summary, single purchase and owned rewear');

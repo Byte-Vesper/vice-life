@@ -1,9 +1,27 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"><title>Vice Life Motors</title></head>
-<body><main id="panel" hidden>
-<header><div><small>VICE LIFE MOTORS</small><h1 id="dealer">Showroom</h1><p id="location">Connecting to the dealership…</p></div><div class="wallet"><small>YOUR /MONEY</small><strong id="balance">—</strong><span id="garage"></span></div><button id="close" aria-label="Close showroom">✕</button></header>
-<section class="toolbar"><label>Category<select id="category"><option value="">All vehicles</option></select></label><label class="search">Search<input id="search" placeholder="Search vehicle names" autocomplete="off"></label><button id="refresh">Refresh</button></section>
-<p id="status" role="status" aria-live="polite">Loading catalog…</p><div id="cars"></div>
-<footer>Reference prices from build 196. Your /money balance comes from Online. Press Esc to close.</footer>
-<section id="confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-title" hidden><div><small>VEHICLE DETAILS</small><h2 id="confirm-title"></h2><p id="confirm-info"></p><label>Existing purchase command<input id="command" readonly></label><p>Menu purchases are pending a supported price quote and saved purchase API. The existing /buy command uses the server’s current price and garage rules.</p><button id="cancel">Back to catalog</button></div></section>
-</main><script src="menu.js"></script></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="vice.css"><link rel="stylesheet" href="style.css"><title>Vice Life · Showroom</title></head>
+<body><main id="panel" hidden aria-label="Showroom">
+<header><div class="mast">
+<svg viewBox="0 0 62 52" aria-hidden="true"><path fill="#ff9c61" d="M3 26a28 28 0 0 1 56 0zM2 29h58v3H2z"/><path fill="#83dfc3" d="M1 35h60v3H1zm1 6h43L23 51H9v-3h12l9-4H2zm47 0h11v3H43zM35 48h23v3H28z"/></svg>
+<div><strong>VICE LIFE</strong><span>Motors</span></div></div><button id="close" aria-label="Close Showroom">×</button></header>
+<section class="ticket"><div><small>Online garage</small><h1 id="dealer">Showroom</h1><p id="location">Finding the nearest dealer…</p></div><svg aria-hidden="true" viewBox="0 0 152 76" fill="none" stroke="#12363a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="95" cy="38" r="35" fill="#ff9757" stroke="none"/><path d="M55 37h80M56 44h80M58 51h73M62 58h63" stroke="#ffe5b7" stroke-width="2"/>
+<path d="M127 57q-8-22 1-41m0 0q-11-11-22-3 12-1 22 3-14-1-18 10 7-7 18-10 1-11 11-14l-11 14q9-7 19 0h-19l12 9q-9-2-12-9" fill="#12363a" stroke-width="2"/>
+<path d="M14 57l6-11 36-6 20-14h24l18 14 16 6 5 12H14Z" fill="#78d8be"/><path d="M62 40l15-11h21l14 11z" fill="#fff4d7"/><path d="M89 29l-1 11M30 54h98M24 47h10M123 46h8"/><path d="M68 46h8"/><path d="M8 65h137"/>
+<g fill="#14383b" stroke="#ffeec7" stroke-width="2"><circle cx="43" cy="56" r="10"/><circle cx="114" cy="56" r="10"/></g><path d="M43 56h.1M114 56h.1" stroke="#80dac3" stroke-width="8"/>
+</svg></section>
+<div class="metrics"><div><span>Your wallet · /money</span><strong class="accent" id="balance">—</strong></div><div><span>Garage spaces used</span><strong id="garage">—</strong></div></div>
+<nav class="tabs" aria-label="Inventory"><button id="buy-tab" aria-pressed="true">Showroom</button><button id="sell-tab" aria-pressed="false">My garage</button></nav>
+<div class="toolbar"><select id="category" aria-label="Category"><option value="">All vehicles</option></select><input type="search" id="search" placeholder="Search vehicles" aria-label="Search vehicles" autocomplete="off" maxlength="80" spellcheck="false"><button id="keyboard" hidden>Keyboard</button></div>
+<div class="line tools"><span id="matches" class="eyebrow"></span><button id="budget" aria-pressed="false">Within budget</button><button id="sort">Sort by price</button></div>
+<p id="status" role="status" aria-live="polite">Loading catalog…</p>
+<section class="scroll" id="results" aria-label="Catalog"><div class="grid" id="cars"></div><p id="empty" class="empty" hidden></p></section>
+<footer class="foot"><button id="refresh">↻ Refresh</button><button id="check-status">Check trade</button><b>Live wallet</b><span>Esc · Close</span></footer>
+<section id="confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-title" hidden><div class="trade">
+<small>Online garage · Trade review</small><h2 id="confirm-title"></h2>
+<p id="confirm-info" role="status" aria-live="polite"></p>
+<div id="breakdown" class="metrics" hidden><div><span id="cost-label">Price</span><strong id="cost"></strong></div><div><span>Wallet after trade</span><strong class="accent" id="after"></strong></div></div>
+<p>Offers expire in 30 seconds. Wait for a saved receipt before making another trade.</p>
+<button id="commit" class="primary" disabled>Waiting for offer…</button><button id="cancel">Back to catalog</button></div></section>
+</main><script src="menu.js"></script><script src="keys.js"></script></body></html>

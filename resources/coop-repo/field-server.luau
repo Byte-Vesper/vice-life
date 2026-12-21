@@ -6,10 +6,23 @@ local field=SuncoastField.new({
 local watching,lastAction={},{}
 local function send(id,s) net.emit(id,"suncoast:board",s) end
 local function file(rec,cb)
+    if rec.order==6 then
+        return db.insert("INSERT INTO night_slips(anchor,after_desk,after_trail,after_valet,payload) VALUES((SELECT COALESCE(MAX(id),0) FROM recovery_slips),(SELECT COALESCE(MAX(id),0) FROM dispatch_slips),(SELECT COALESCE(MAX(id),0) FROM pursuit_slips),(SELECT COALESCE(MAX(id),0) FROM valet_slips),?)",{json.encode(rec)},cb)
+    end
+    if rec.order==5 then
+        return db.insert("INSERT INTO valet_slips(anchor,after_desk,after_trail,payload) VALUES((SELECT COALESCE(MAX(id),0) FROM recovery_slips),(SELECT COALESCE(MAX(id),0) FROM dispatch_slips),(SELECT COALESCE(MAX(id),0) FROM pursuit_slips),?)",{json.encode(rec)},cb)
+    end
+    if rec.order==4 then
+        return db.insert("INSERT INTO pursuit_slips(anchor,after_desk,payload) VALUES((SELECT COALESCE(MAX(id),0) FROM recovery_slips),(SELECT COALESCE(MAX(id),0) FROM dispatch_slips),?)",{json.encode(rec)},cb)
+    end
+    if rec.order==3 then
+        return db.insert("INSERT INTO dispatch_slips(anchor,payload) VALUES((SELECT COALESCE(MAX(id),0) FROM recovery_slips),?)",{json.encode(rec)},cb)
+    end
     db.insert("INSERT INTO recovery_slips(payload) VALUES(?)",{json.encode(rec)},cb)
 end
 local shift=SuncoastShift.new({
-    players=players,admin=is_admin,now=os.clock,file=file,say=chat,send=send,
+    db=db,json=json,players=players,admin=is_admin,now=os.clock,file=file,say=chat,send=send,
+    wake=function(id) watching[id]=os.clock()+120 end,
     watching=function(id) return watching[id] and watching[id]>os.clock() end,
 },field)
 local function marks()
@@ -21,14 +34,17 @@ local function jobActive()
 end
 register_command("suncoastfield",function(src,args)
     if src<=0 then
+        print(shift.owners.status())
+        if shift.sunday.busy() then return print("Suncoast 0.11 • Sunday counter busy • no car assigned") end
         local r=field.run
-        return print("Suncoast 0.3 • "..(if r then "stage "..r.stage.." • object "..tostring(r.object or "none") else "idle, no assigned car").." • simulated fees")
+        return print("Suncoast 0.11 • "..(if r then "stage "..r.stage.." • object "..tostring(r.object or "none") else "idle, no assigned car").." • simulated fees")
     end
+    if shift.sunday.busy() then return chat(src,"Use /recovery to finish or leave the Sunday counter first.") end
     if jobActive() then return chat(src,"The recovery board controls this run. Open /recovery. Field commands are paused.") end
     local ok,text=field.act(src,args)
     net.emit(src,"chat:add",{kind="system",text="Suncoast field lab: "..text})
     if ok and string.lower(args[1] or "")~="check" then marks() end
-end,{help="Separate one-car field lab. Use /recovery for Order 001.",usage="/suncoastfield <action>"})
+end,{help="Separate one-car field lab. Use /recovery for dispatch.",usage="/suncoastfield <action>"})
 
 net.on("suncoast:request",function(id,verb,token)
     local p=player(id)
@@ -42,6 +58,7 @@ net.on("suncoast:request",function(id,verb,token)
     end
     if lastAction[id] and now-lastAction[id]<0.18 then return end
     lastAction[id]=now
+    watching[id]=now+120
     local ok,reason=shift.act(p,verb,token)
     if reason then
         chat(id,reason)
@@ -69,7 +86,8 @@ on("player_joined",function(p)
 end)
 on("player_left",function(p)
     watching[p.id]=nil;lastAction[p.id]=nil
-    if jobActive() then shift.left(p) else stopped(field.left(p.key)) end
+    shift.left(p)
+    if field.run and not field.run.job then stopped(field.left(p.key)) end
 end)
 on("object_removed",function(id)
     if field.removed(id) then
@@ -77,19 +95,99 @@ on("object_removed",function(id)
     end
 end)
 -- Keep active objects in memory. An interrupted session can never spawn from disk.
-db.transaction({"CREATE TABLE IF NOT EXISTS recovery_slips(id INTEGER PRIMARY KEY AUTOINCREMENT,payload TEXT NOT NULL)"},function(ok,err)
-    if not ok or err then return print("Suncoast 0.3 • Slip storage unavailable. Dispatch paused.") end
-    db.all("SELECT id,payload FROM recovery_slips ORDER BY id DESC LIMIT 64",function(rows,problem)
-        if problem or not rows then return print("Suncoast 0.3 • Could not read slips. Dispatch paused.") end
-        for i=#rows,1,-1 do
-            local row=rows[i]
+-- Rebuild lockers by paging over committed slips. Never rewrite an old receipt
+-- or use a saved ID to recreate a car. Invalid history leaves dispatch paused.
+local function validSlip(rec,desk,trail,valet,night)
+    if type(rec)~="table" or rec.simulated~=true or type(rec.shares)~="table"
+        or #rec.shares<1 or #rec.shares>2 or type(rec.seconds)~="number" or type(rec.search)~="number" then return false end
+    if night then
+        if not SuncoastNight.valid(rec,field.distance) then return false end
+    elseif valet then
+        local expected=SuncoastValet.proof(rec.file)
+        local lot=rec.lot
+        if rec.schema~=4 or rec.order~=5 or not expected or type(rec.valet)~="table" or type(lot)~="table"
+            or not SuncoastValet.lot(lot.target,lot.bay,lot.turn,field.distance)
+            or rec.seconds<0 or rec.search<0 or rec.seconds%1~=0 or rec.search%1~=0
+            or (rec.route~="Direct" and rec.route~="Wide") or rec.arch~=(rec.route=="Wide")
+            or rec.base~=1250 or rec.rush~=(if rec.seconds<=300 then 150 else 0) or rec.total~=rec.base+rec.rush then return false end
+        for key,value in expected do if rec.valet[key]~=value then return false end end
+        rec.valet=expected;rec.bend=false;rec.favor=false
+    elseif trail then
+        local t,sites=rec.trail,rec.survey
+        if rec.schema~=3 or rec.order~=4 or type(t)~="table" or type(sites)~="table" or type(rec.lot)~="table"
+            or not SuncoastLastStop.lot(sites.a,sites.b,sites.bay,field.distance)
+            or type(t.rounds)~="number" or t.rounds<1 or t.rounds%1~=0
+            or rec.base~=1250 or rec.rush~=(if rec.seconds<=300 then 150 else 0) or rec.total~=rec.base+rec.rush then return false end
+        local expected=SuncoastLastStop.proof(rec.file,t.rounds)
+        if not expected or t.area~=expected.area or t.stop~=expected.stop or t.plate~=expected.plate or t.name~=expected.name then return false end
+        rec.trail=expected
+        rec.lot={target=if expected.stop=="A" then sites.a else sites.b,bay=sites.bay}
+    elseif desk then
+        if rec.schema~=2 or rec.order~=3 or rec.resolution~="standdown" or rec.base~=600 or rec.total~=600 or rec.rush~=0
+            or rec.lot~=nil or type(rec.proof)~="table" or type(rec.file)~="number" then return false end
+        local proof=SuncoastDispatch.proof(rec.file)
+        if not proof or rec.proof.issued~=proof.issued or rec.proof.paid~=proof.paid or rec.proof.plate~=proof.plate then return false end
+        rec.proof=proof
+    elseif rec.schema~=1 or (rec.order~=nil and rec.order~=1 and rec.order~=2)
+        or (rec.order==2 and rec.favor~=true) or rec.base~=1250 or (rec.rush~=0 and rec.rush~=150)
+        or rec.total~=rec.base+rec.rush then return false end
+    if rec.transfer~=nil and (rec.order~=1 or rec.lot~=nil or rec.route~="Direct" or not SuncoastTransfer.valid(rec.transfer)) then return false end
+    local seen={}
+    for _,x in rec.shares do
+        if type(x)~="table" or type(x.key)~="string" or x.key=="" or seen[x.key] or type(x.name)~="string"
+            or (x.role~="driver" and x.role~="spotter") or x.amount~=rec.total/#rec.shares or type(x.credits)~="table" then return false end
+        seen[x.key]=true
+    end
+    return seen[rec.host]==true
+end
+-- Every newer series captures its predecessors' high-water marks in the
+-- same INSERT. Older readers can still page over their own tables.
+local historySQL=[[
+SELECT id AS anchor, 0 AS boundary, 0 AS track, 0 AS gate, 0 AS desk, id, payload FROM recovery_slips WHERE id > ?
+UNION ALL
+SELECT anchor, id AS boundary, 0 AS track, 0 AS gate, 1 AS desk, id, payload FROM dispatch_slips WHERE id > ?
+UNION ALL
+SELECT anchor, after_desk AS boundary, id AS track, 0 AS gate, 2 AS desk, id, payload FROM pursuit_slips WHERE id > ?
+UNION ALL
+SELECT anchor, after_desk AS boundary, after_trail AS track, id AS gate, 3 AS desk, id, payload FROM valet_slips WHERE id > ?
+UNION ALL
+SELECT anchor, after_desk AS boundary, after_trail AS track, after_valet AS gate, 4 AS desk, id, payload FROM night_slips WHERE id > ?
+ORDER BY anchor, boundary, track, gate, desk, id LIMIT 32]]
+local function readSlips(yard,desk,trail,valet,night)
+    db.all(historySQL,{yard,desk,trail,valet,night},function(rows,problem)
+        if problem or type(rows)~="table" then return print("Suncoast 0.11 • Could not read slips. Dispatch paused.") end
+        for _,row in rows do
             local parsed,rec=pcall(json.decode,row.payload)
-            if not parsed or type(rec)~="table" or rec.schema~=1 or rec.simulated~=true or type(rec.shares)~="table" then
-                return print("Suncoast 0.3 • Slip data needs review. Dispatch paused.")
+            local inquiry,intercept,glove,key=row.desk==1,row.desk==2,row.desk==3,row.desk==4
+            if not parsed or not validSlip(rec,inquiry,intercept,glove,key) or type(row.id)~="number" or row.id%1~=0
+                or (inquiry and (row.id<=desk or row.anchor~=yard)) or (intercept and (row.anchor~=yard or row.boundary~=desk or row.id<=trail))
+                or (glove and (row.anchor~=yard or row.boundary~=desk or row.track~=trail or row.id<=valet))
+                or (key and (row.anchor~=yard or row.boundary~=desk or row.track~=trail or row.gate~=valet or row.id<=night))
+                or (not inquiry and not intercept and not glove and not key and row.id<=yard) then
+                return print("Suncoast 0.11 • Slip data needs review. Dispatch paused.")
             end
-            rec.id=row.id;shift.remember(rec)
+            rec.seq=row.id
+            if inquiry then desk=row.id;rec.id="D-"..row.id
+            elseif intercept then trail=row.id;rec.id="S-"..row.id
+            elseif glove then valet=row.id;rec.id="P-"..row.id
+            elseif key then night=row.id;rec.id="K-"..row.id
+            else yard=row.id;rec.id=row.id end
+            shift.remember(rec)
         end
+        if #rows==32 then return readSlips(yard,desk,trail,valet,night) end
         shift.ready=true;shift.publish()
-        print("Suncoast 0.3 • Two of a Kind ready • "..#rows.." recent slips • simulated fees • no automatic spawns")
+        shift.sunday.load(shift.owners.load)
+        print("Suncoast 0.11 • Dispatch ready • Last return #"..yard.." • Last stand-down D-"..desk.." • Last Specialist S-"..trail.." • Last Professional P-"..valet.." • Last Elite K-"..night.." • simulated fees • no automatic spawns")
     end)
+end
+db.transaction({
+    "CREATE TABLE IF NOT EXISTS recovery_slips(id INTEGER PRIMARY KEY AUTOINCREMENT,payload TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS dispatch_slips(id INTEGER PRIMARY KEY AUTOINCREMENT,anchor INTEGER NOT NULL,payload TEXT NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS dispatch_by_return ON dispatch_slips(anchor,id)",
+    "CREATE TABLE IF NOT EXISTS pursuit_slips(id INTEGER PRIMARY KEY AUTOINCREMENT,anchor INTEGER NOT NULL,after_desk INTEGER NOT NULL,payload TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS valet_slips(id INTEGER PRIMARY KEY AUTOINCREMENT,anchor INTEGER NOT NULL,after_desk INTEGER NOT NULL,after_trail INTEGER NOT NULL,payload TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS night_slips(id INTEGER PRIMARY KEY AUTOINCREMENT,anchor INTEGER NOT NULL,after_desk INTEGER NOT NULL,after_trail INTEGER NOT NULL,after_valet INTEGER NOT NULL,payload TEXT NOT NULL)"
+},function(ok,err)
+    if not ok or err then return print("Suncoast 0.11 • Slip storage unavailable. Dispatch paused.") end
+    readSlips(0,0,0,0,0)
 end)

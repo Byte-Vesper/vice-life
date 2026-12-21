@@ -1,6 +1,6 @@
-description = "Vice Life • Showroom and Online wallet display"
-version = "1.0"
-server_scripts = ["catalog.luau", "server.luau"]
+description = "Vice Life • Live showroom, garage and confirmed Online trades"
+version = "1.1.2"
+server_scripts = ["server.luau"]
 client_scripts = ["client.luau"]
 ui_page = "ui/index.html"
-files = ["ui/index.html", "ui/style.css", "ui/menu.js"]
+files = ["ui/vice.css", "ui/keys.js", "ui/index.html", "ui/style.css", "ui/menu.js"]

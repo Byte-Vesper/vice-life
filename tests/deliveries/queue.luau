@@ -1,0 +1,5 @@
+pair();cmd(1,"start")
+throwAt=nWrites+1;finish()
+assert(#payments==0 and string.find(messages[#messages].text,"storage failed"))
+cmd(1,"claim");assert(#payments==0)
+print("PASS: queue exception does not escape or pay")

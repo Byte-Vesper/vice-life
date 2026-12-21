@@ -1,0 +1,5 @@
+3300935677623abc9e538d51497333db7632c113dcd219ab967893c4fe9caa1b  Vice-Life-0.23.0-alpha.20.zip
+8e63242755d3cbb0fcf707f7343e931df8ba6510e7820ec8feca1bc0fd2e92af  Vice-Life-Alpha-16-to-20.zip
+6cfd0e692646d415d96da879dd15426f29d7914eaf102bdd7c6ad2c0407d8d25  Vice-Life-Alpha-17-to-20.zip
+f1a9696fa04216c47c07f0d31d82fc3f6041c27a337c4b35d780e922863efe46  Vice-Life-Alpha-18-to-20.zip
+1296c7dc8e8d607a83abb191b96c94531d4d5f1b8c9dfde1eb5ebef7e8f3e294  Vice-Life-Alpha-19-to-20.zip

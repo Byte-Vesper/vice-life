@@ -8,8 +8,114 @@
 <script defer src="board.js"></script>
 </head>
 <body>
+<template id="yardKeys">
+  <svg viewBox="0 0 168 100" aria-hidden="true">
+    <circle cx="107" cy="48" r="43" fill="#ef805d"/>
+    <path stroke="#ffdda5" stroke-width="3" d="M55 50h101M56 58h98M55 66h100M70 74h82"/>
+    <g stroke="#103e41" stroke-width="3.1" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="#ffd993" d="M39 86V42l50-19 56 18v45z"/>
+      <path fill="#6bc5a7" d="M31 44 89 19l63 23-2 6-61-21-56 23z"/>
+      <path fill="#153a3f" d="M57 85V52h49v33z"/>
+      <path fill="#86d5b4" d="M59 54h45v11H59zM117 55h17v30h-17z"/>
+      <path stroke="#f6e5b9" stroke-width="2" d="M62 59h39"/>
+      <path d="M19 86h138m-62 6h44M86 14l-3-9M99 13l8-7M68 18l-9-6" fill="none"/>
+      <g transform="rotate(-28 40 60)">
+        <circle cx="39" cy="35" r="13" fill="none"/>
+        <path fill="#f49257" d="M34 43h11v12h-3v23l-6 5-5-5v-5h5v-5h-5v-5h5v-8h-8V43z"/>
+        <path fill="#fff2d5" d="M47 40h11l6 9v22H43V49z"/>
+        <path d="M50 54h7m-7 6h7m-7 6h7" stroke-width="2"/>
+      </g>
+    </g>
+  </svg>
+</template>
+<template id="sundayPhone">
+  <svg viewBox="0 0 154 94" aria-hidden="true">
+    <circle cx="88" cy="49" r="41" fill="#ffab62"/>
+    <path stroke="#f9edcf" stroke-width="3" d="M36 51h99M36 59h99M36 67h99M36 75h99"/>
+    <g stroke="#154042" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M6 82h141M26 88h63m7 0h9"/>
+      <path d="M110 38c24 4 23 31 10 36-8 3-12-4-4-9 8-5 21 10 10 15H99" fill="none"/>
+      <path fill="#36877e" d="M37 73h78v8H37z"/>
+      <path fill="#7dd9bc" d="M38 75q1-18 13-25l3-17h9v8h25v-8h9l3 17q11 7 14 25Z"/>
+      <path fill="#ee8464" d="M38 36c1-21 74-21 75 0l2 8q-10 7-22 1l-2-9q-15-4-31 0l-2 9q-12 6-22-1Z"/>
+      <ellipse cx="76" cy="58" rx="18" ry="13" fill="#f9edcf"/>
+      <ellipse cx="76" cy="58" rx="12.7" ry="8" stroke-width="3.8" stroke-dasharray=".2 6.9" fill="none"/>
+      <path d="m24 19 7 6M16 34l9 1M40 8l2 9" stroke="#d46443"/>
+    </g>
+  </svg>
+</template>
+<template id="nightPier">
+  <svg viewBox="0 0 160 62" fill="none" aria-hidden="true">
+    <circle cx="105" cy="28" r="23" fill="#ffd896"/><circle cx="96" cy="21" r="20" fill="#242844"/>
+    <path d="M19 12h5m-2-3v6m45 0h5m-2-3v6m75-11h5m-2-3v6m-17 8h3m-1-2v4M48 5h2" stroke="#b2d1d8" stroke-width="1.5"/>
+    <path d="M0 49h17V36h8v-8h7v21h8V20h4v-4h5v4h4v29h6V36h8v6h10v-8h8v15h30V30h8v19h5V23h11v26h21v3H0" fill="#83749a"/>
+    <path d="M8 49h49l18-10h22l17 10h46M7 51h148M64 45v5m54-5v5" stroke="#f59a84" stroke-width="2.4"/>
+    <path d="M27 55h47m25 0h54M82 55h9M43 59h22m29 0h24M46 24v3m0 3v4m88-7v4m0 3v4" stroke="#99d7d1" stroke-width="2"/>
+  </svg>
+</template>
+<template id="lastKey">
+  <svg viewBox="0 0 125 100" aria-hidden="true">
+    <path d="M33 9 10 21 3 69l14 4 9-29v43h51V44l9 29 13-4-8-48L68 9z" fill="#e88968" stroke="#142737" stroke-width="3"/>
+    <path d="M33 9q17 20 35 0l9 11v67H26V20Z" fill="#234c56" stroke="#112532" stroke-width="3"/>
+    <path d="M33 10q18 16 35 0M26 81h51M26 86h51M7 65l10 3m68 0 11-3" stroke="#ffd596" stroke-width="3" fill="none"/>
+    <circle cx="51" cy="45" r="16" fill="#f9ca7a"/>
+    <path d="M36 39h31m-33 7h35m-34 6h33m-28 6h22" stroke="#234c56" stroke-width="2"/>
+    <path d="M32 50h41m-39 5h36m-34 5h31" stroke="#90d6bf" stroke-width="2"/>
+    <path d="M108 5v16q0 8-7 8t-7-8" stroke="#c9c5bf" stroke-width="4" fill="none"/>
+    <g transform="rotate(-13 99 35)" fill="#fac46d" stroke="#583f2b" stroke-width="2">
+      <path fill-rule="evenodd" d="M96 50a13 13 0 1 1 8 0v19h9v7h-6v5h6v7H96ZM100 31a6 6 0 1 0 .1 0Z"/>
+      <path d="M100 53v31" stroke="#fff1b0"/>
+    </g>
+  </svg>
+</template>
+<template id="valetBadge">
+  <svg viewBox="0 0 84 100" width="70" height="84" aria-hidden="true">
+    <path d="M42 3 76 21 81 61 42 97 3 61 8 21Z" fill="#e4bf78" stroke="#ffdf9e" stroke-width="3"/>
+    <path d="M42 9 70 24 75 59 42 89 9 59 14 24Z" fill="#153e41" stroke="#92682e" stroke-width="2"/>
+    <circle cx="42" cy="21" r="5" fill="#10292c" stroke="#efcb85" stroke-width="3"/>
+    <path d="M22 61h40m-36-5V41l9-3v18m14 0V38l9 3v15M38 55V33l4-4 4 4v22M28 65h28M34 70h16M42 73v6" fill="none" stroke="#f6cf83" stroke-width="2.6"/>
+  </svg>
+</template>
+<template id="coupePlan">
+  <svg class="drawing" viewBox="0 0 340 77" aria-label="Coupé diagram, front on the left" role="img">
+    <g stroke="#183e42" stroke-width="2.3" stroke-linejoin="round">
+      <path fill="#508889" d="M12 56V45l11-10 69-9 39-18 12-2 59 1q18 1 56 18l52 5 14 11-2 17-18 5H24Z"/>
+      <path fill="#f9edcf" d="M108 26 139 11l45 1-2 16ZM190 12h16l40 15-57 1Z"/>
+      <path fill="none" d="m102 30 4 27h98l6-26M27 45l53-8m103-3h13m35 1 67 3"/>
+      <path fill="#eea95d" d="m15 45 4-7 28-2-6 7Zm284-10 18 2 5 8-23-5Z"/>
+      <g fill="#122e35"><circle cx="66" cy="56" r="19"/><circle cx="274" cy="56" r="19"/></g>
+      <g fill="#fbefce"><circle cx="66" cy="56" r="10"/><circle cx="274" cy="56" r="10"/></g>
+      <path d="M2 69h39m52 0h155m51 0h39" fill="none" stroke="#bc8c4c"/>
+    </g>
+  </svg>
+</template>
+<template id="nightPatch">
+  <svg viewBox="0 0 96 96" width="84" height="84" aria-hidden="true">
+    <circle cx="48" cy="48" r="45" fill="#0b2732" stroke="#ffb572" stroke-width="4"/>
+    <circle cx="48" cy="48" r="39" fill="none" stroke="#efcf99" stroke-dasharray="2 3" stroke-width="2"/>
+    <path fill="#ffb572" d="M19 58a30 30 0 0 1 58 0z"/>
+    <path stroke="#0b2732" stroke-width="3" d="M17 45h62M17 52h62"/>
+    <path fill="#0b2732" d="m48 24 12 36H36z"/>
+    <path fill="none" stroke="#8be4c8" stroke-width="3" stroke-linecap="round" d="M25 63h46M31 70h34M41 77h14M39 33q-7-7 0-14m18 0q7 7 0 14M34 15q-11 11 0 22m28 0q11-11 0-22"/>
+    <circle cx="48" cy="26" r="5" fill="#fff0c9" stroke="#0b2732" stroke-width="2"/>
+    <path stroke="#ffd9a9" stroke-width="2" fill="none" d="m43 54 8-9h-6l7 9z"/>
+  </svg>
+</template>
+<template id="drawing">
+  <svg viewBox="0 0 164 108" aria-label="A child’s drawing of the lunch box on wheels" role="img">
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path stroke="#daa239" stroke-width="3" d="M126 15q-13 11 3 15q12-2 6-14l-9-1m2-6l-1-6m15 20l9 2m-34-14l-6-6m30 6l6-4m-4 24l5 6m-34-13l-7 4"/>
+      <path stroke="#285d6b" stroke-width="2.8" d="M7 93l73-3 77 4M51 34l2-17 34-3 4 20m-32 0l1-12 21-1 2 11"/>
+      <path stroke="#a24638" stroke-width="3" fill="#fa9874" d="M22 39L28 33l82-2 10 8-1 40-92 4-6-15z"/>
+      <path stroke="#a24638" stroke-width="2.5" d="M23 46l92-3m-93 8l96-2m-15-11l8 2m-79-1l22-2"/>
+      <path stroke="#ffe9a6" stroke-width="2" fill="#ffe9a6" d="M67 51l5 9 11 1-9 6 2 9-9-6-9 5 3-10-9-4 10-1z"/>
+      <path stroke="#265464" stroke-width="3.3" fill="#b8ded3" d="M40 71q-13 4-9 15t20 4q10-19-11-19m62-3q-15 2-13 16t20 4q8-16-7-20"/>
+      <path stroke="#265464" stroke-width="3" d="M41 79l6 3-5 5-4-5 4-3m57-2l6 4-4 5-5-5 3-4M5 55l10-1M3 63l9 1m111 0l13-2-2 7-11 1"/>
+    </g>
+  </svg>
+</template>
 <aside id="hud" hidden aria-live="polite"></aside>
-<main id="board" hidden>
+<main id="board" aria-label="Suncoast Recovery Services" hidden>
   <header>
     <svg class="seal" viewBox="0 0 68 52" aria-hidden="true">
       <path fill="#ff995e" d="M3 32a31 31 0 0 1 62 0z"/>
@@ -19,10 +125,12 @@
     <div class="brand"><b>SUNCOAST</b><small>RECOVERY SERVICES</small></div>
     <button type="button" id="exit" aria-label="Close board" title="Close board (Esc)">&#215;</button>
   </header>
+  <nav id="routes" aria-label="Suncoast departments" hidden></nav>
   <section id="scroll">
+    <div id="cases" role="group" aria-label="Choose a recovery call" hidden></div>
     <div class="ticket" id="ticket">
-      <div class="stamp"><span>ORDER 001</span><span>ROOKIE &nbsp; / &nbsp; 1–2 CREW</span></div>
-      <h1>Two of a Kind</h1><div id="vehicle">Vapid Dominator</div>
+      <div class="stamp"><span id="order">ORDER 001</span><span id="tier">ROOKIE &nbsp; / &nbsp; 1–2 CREW</span></div>
+      <h1 id="title">Two of a Kind</h1><div id="vehicle">Vapid Dominator</div>
       <svg class="art" viewBox="0 0 230 112" aria-hidden="true">
         <defs><clipPath id="disc"><circle cx="147" cy="59" r="54"/></clipPath></defs>
         <g clip-path="url(#disc)"><path fill="#f99153" d="M75 0h145v115H75z"/><path stroke="#ffe0a1" d="M70 39h150m-150 8h150m-150 10h150m-150 11h150m-150 14h150" stroke-width="4"/></g>
@@ -38,10 +146,11 @@
       </svg>
     </div>
     <div id="details" aria-live="polite"></div>
-    <div id="notice" role="status" hidden></div>
     <div id="controls"></div>
   </section>
-  <footer><button id="refresh" type="button">Refresh</button><span>SIMULATED FEES</span><span>ESC &nbsp; Close</span></footer>
+  <div id="notice" role="status" hidden></div>
+  <nav id="backlinks" aria-label="Return options" hidden></nav>
+  <footer><button id="refresh" type="button">Refresh</button><span id="feeMode">SIMULATED FEES</span><span>ESC &nbsp; Close</span></footer>
 </main>
 </body>
 </html>

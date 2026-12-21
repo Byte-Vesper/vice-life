@@ -1,0 +1,30 @@
+assert(shift.ready)
+local after=step(1,"view")
+assert(after.receipt.transfer==dest.name and after.badge.points==125 and step(2,"view").badge.points==125)
+assert(step(2,"locker").history[1].transfer==dest.name)
+people[1]=foot(1,"a","Morgan",0);people[2]=foot(2,"b","Riley",30)
+step(1,"drive");step(1,"solo");people[1].pos.x=12;step(1,"place")
+assert(boards[1].phase=="boarding")
+step(1,"cancel");assert(boards[1].phase=="clearing")
+waitRoad(5);assert(world[42] and #persisted==1)
+step(1,"release");assert(not world[42] and #persisted==1)
+people[1].pos.x=0;step(1,"drive");step(1,"solo");people[1].pos.x=12;step(1,"place")
+local function finishSolo()
+    local v=world[42]
+    people[1].pos=table.clone(v.pos);v.riders=1;people[1].car={object=42,driver=true}
+    waitRoad(1);assert(boards[1].phase=="returning")
+    clock+=301
+    v.pos=table.clone(field.run.bay);people[1].pos=table.clone(v.pos)
+    waitRoad(6);assert(boards[1].phase=="returned")
+    people[1].car=false;v.riders=0;waitRoad(5)
+end
+finishSolo()
+assert(#persisted==2 and boards[1].receipt.total==1250 and boards[1].receipt.rush==0 and #boards[1].receipt.shares==1)
+assert(offered(boards[1],"drive"))
+people[1].pos.x=0;people[1].pos.y=0
+assert(step(1,"drive").transfer)
+step(1,"solo");people[1].pos.x=12;step(1,"place")
+events.player_left({id=1,key="a"})
+waitRoad(6)
+assert(field.run.stage=="needs review" and world[42] and #persisted==2 and spawns==startSpawns+4)
+print("PASS: restored transfer, no saved fake bay, no fee on cancellation and no release on disconnect")

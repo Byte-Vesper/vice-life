@@ -24,10 +24,23 @@ local function copylook(look)
     return {model=look.model,preset=if look.model then look.preset else false,observedPreset=look.observedPreset,
         outfit=if look.outfit then {items=table.clone(look.outfit.items)} else nil}
 end
+local function personOK(person)
+    return type(person)=="table" and label(person.name) and not person.name:find("[%c~]")
+        and person.name:find("%S")~=nil and type(person.auto)=="boolean" and look_ok(person)
+        and BODY_HINTS[person.model]~=nil
+end
+local function owns(p,look)
+    if not look or not look.outfit then return true end
+    for _,id in look.outfit.items do
+        if GARMENTS[id].price and not (p and p.bag and p.bag.owned[id]) then return false end
+    end
+    return true
+end
 local function reply(id,key,message,ok,requestId)
     if owner(id)~=key then return end
     local p=profiles[key]
-    net.emit(id,"wardrobe:looks",{looks=if p and p.loaded then p.looks else {},message=message,ok=ok,requestId=requestId})
+    net.emit(id,"wardrobe:looks",{looks=if p and p.loaded then p.looks else {},person=if p and p.loaded then p.person or false else false,
+        bag=if p and p.loaded then p.bag else nil,message=message,ok=ok,requestId=requestId})
 end
 local function restore(id,look)
     if not restoreWaiting[id] then return end
@@ -35,6 +48,10 @@ local function restore(id,look)
     if not p or not p.loaded then deferredRestore[id]=look;return end
     if not who or who.zone~=0 or type(look)~="table" then return end
     restoreWaiting[id]=nil;deferredRestore[id]=nil
+    if p.person and p.person.auto then
+        net.emit(id,"wardrobe:arrive",p.person)
+        return
+    end
     local saved=p.equipped
     if saved and saved.model==look.ped and (saved.preset==look.preset or (saved.observedPreset and saved.observedPreset==look.preset)) then
         print("wardrobe: restoring confirmed outfit for player #"..id)
@@ -42,14 +59,16 @@ local function restore(id,look)
     elseif saved then print("wardrobe: restore skipped because the restored character/preset differs for player #"..id) end
 end
 local commit
-commit=function(key,looks,equipped,done)
+commit=function(key,looks,equipped,done,character,stock)
     local p=profiles[key]
     if not p or p.busy or p.blocked then return false end
+    local bag=stock or p.bag or {owned={},seq=0}
+    local person=if character~=nil then character else p.person or false
     p.busy=true
     db.transaction({{query="INSERT INTO wardrobe_profiles(owner,payload) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET payload=excluded.payload",
-        values={key,json.encode({looks=looks,equipped=equipped or false})}}},function(ok,err)
+        values={key,json.encode({looks=looks,equipped=equipped or false,person=person,bag=bag})}}},function(ok,err)
         p.busy=false
-        if ok and not err then p.looks,p.equipped=looks,equipped or false
+        if ok and not err then p.looks,p.equipped,p.person,p.bag=looks,equipped or false,person,bag
         else p.blocked=true;print("wardrobe: database commit failed; preserve the database and investigate: "..tostring(err)) end
         if done then done(ok==true and not err,err) end
         if p.deferredEquipped and not p.blocked then
@@ -81,8 +100,21 @@ local function load(id)
         local valid=type(data)=="table" and type(data.looks)=="table" and #data.looks<=12
         if valid then for _,look in data.looks do if not label(look.name) or not look_ok(look) then valid=false;break end end end
         if valid and data.equipped and not look_ok(data.equipped) then valid=false end
+        if valid and data.person and not personOK(data.person) then valid=false end
+        if valid then
+            p.bag=data.bag or {owned={},seq=0}
+            local bag=p.bag
+            valid=type(bag)=="table" and type(bag.owned)=="table" and type(bag.seq)=="number" and bag.seq>=0
+                and bag.seq%1==0 and (not bag.hold or (type(bag.hold)=="table" and type(bag.hold.items)=="table"
+                and type(bag.hold.before)=="number" and type(bag.hold.cost)=="number" and bag.hold.number==bag.seq))
+            if valid then
+                for id,flag in bag.owned do if not GARMENTS[id] or not GARMENTS[id].price or flag~=true then valid=false end end
+                for _,entry in data.looks do if not owns(p,entry) then valid=false end end
+                if not owns(p,data.person) or not owns(p,data.equipped) then valid=false end
+            end
+        end
         if not valid then p.blocked=true;reply(id,key,"Stored wardrobe data needs host review. It has been preserved.",false);return end
-        if row then p.looks,p.equipped,p.loaded=data.looks,data.equipped or false,true;notify_loaded(key)
+        if row then p.looks,p.equipped,p.loaded,p.person=data.looks,data.equipped or false,true,data.person or false;notify_loaded(key)
         else
             commit(key,data.looks,data.equipped,function(ok)
                 if ok then p.loaded=true;print("wardrobe: migrated "..#data.looks.." cached looks into its database");notify_loaded(key)
@@ -101,22 +133,50 @@ local function available(src,requestId)
     end
     return p,key
 end
+if ViceCounter then ViceCounter({profiles=profiles,owner=owner,available=available,reply=reply,commit=commit,valid=look_ok}) end
+-- Keep the anchor independent of the twelve named looks. No account rename.
+net.on("wardrobe:person",function(src,mode,data)
+    local p,key=available(src)
+    local who=player(src)
+    if not p or not who or who.zone~=0 then return end
+    local person=p.person
+    if mode=="wear" and person then return net.emit(src,"wardrobe:wear",person) end
+    local result
+    if mode=="keep" and personOK(data) and owns(p,data) then
+        person=copylook(data);person.name=data.name;person.auto=data.auto
+        result=if person.auto then "Character saved. Reconnect will use this look." else "Character saved. Use Wear to switch back."
+    elseif mode=="auto" and person and type(data)=="boolean" then
+        person=table.clone(person);person.auto=data
+        result=if data then "Automatic return enabled." else "Automatic return off. Your saved character stays here."
+    elseif mode=="forget" and person then
+        person=false;result="Character unpinned. Your looks and current clothes are unchanged."
+    else return reply(src,key,"Choose a supported character and name first.",false) end
+    commit(key,p.looks,p.equipped,function(ok)
+        reply(src,key,if ok then result else "Character save unconfirmed. Keep your previous profile.",ok)
+    end,person)
+end)
 net.on("wardrobe:list",function(src) local p,key=available(src);if p then reply(src,key) end end)
 net.on("wardrobe:authorize",function(src,request)
     local p=player(src)
     if not p or type(request)~="table" or type(request.id)~="number" or request.id%1~=0 then return end
     local why=nil
     if p.zone~=0 then why="Character changes are available in free roam only. Leave story mode first."
+    elseif request.arrival then
+        local profile=load(src)
+        local person=profile and profile.person
+        if not person or not person.auto or profile.blocked or profile.busy or p.car~=false or p.health and p.health<=0
+            or request.model~=person.model or request.preset~=person.preset or not look_ok(request) or not owns(profile,request) then why="Automatic return skipped. Choose Wear when ready." end
     elseif not look_ok(request) then why="The look does not match the model, preset and clothing catalog."
     elseif request.outfit then
         local profile=load(src)
+        if not owns(profile,request) then why="Preview first, then buy the new pieces at a fitting room." end
         if not profile or not profile.loaded or profile.busy or profile.blocked then why="Wardrobe storage is not ready to save an outfit yet. Refresh shortly." end
     end
     net.emit(src,"wardrobe:authorized",{id=request.id,ok=why==nil,message=why})
 end)
 net.on("wardrobe:save",function(src,name,look,requestId)
     local p,key=available(src,requestId);if not p then return end
-    if not label(name) or not look_ok(look) then return reply(src,key,"Enter a name of 1–32 bytes and finish applying a valid look first.",false,requestId) end
+    if not label(name) or not look_ok(look) or not owns(p,look) then return reply(src,key,"Enter a name of 1–32 bytes and finish applying a valid look first.",false,requestId) end
     local list=table.clone(p.looks);local index=nil
     for i,item in list do if item.name==name then index=i;break end end
     if not index and #list>=12 then return reply(src,key,"Twelve looks are already saved. Replace a name or delete one.",false,requestId) end
@@ -154,7 +214,7 @@ net.on("wardrobe:hello",function(src)
 end)
 net.on("wardrobe:equipped",function(src,look)
     local key=owner(src);local who=player(src);local p=load(src)
-    if not key or not who or who.zone~=0 or not p or not p.loaded or p.blocked or not look_ok(look) then return end
+    if not key or not who or who.zone~=0 or not p or not p.loaded or p.blocked or not look_ok(look) or not owns(p,look) then return end
     local value=if look.outfit then copylook(look) else false
     restoreWaiting[src]=nil;deferredRestore[src]=nil
     if p.busy then p.deferredEquipped={value=value} else commit(key,p.looks,value,nil) end

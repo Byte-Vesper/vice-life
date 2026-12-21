@@ -102,14 +102,106 @@ local os={clock=api.now,time=function() return 1000 end}
 local boards,requests,notices={}, {}, {}
 local inserts,saveCallback,persisted,waiting,delayed=0,nil,{},false,nil
 local json={encode=function(rec) return Suncoast.copy(rec) end,decode=function(rec) return Suncoast.copy(rec) end}
+local deskRows,trailRows,valetRows,nightRows={},{},{},{}
+local sundayRows,sundayWrites,sundayWait,sundayCallback={},0,false,nil
+local yardRows,yardWrites,yardWait,yardCallback={},0,false,nil
 local db={
     transaction=function(_,cb) cb(true) end,
-    all=function(_,cb) cb(persisted) end,
+    all=function(sql,values,cb)
+        if string.find(sql,"FROM southside_log",1,true) then
+            local page={}
+            for _,entry in yardRows do
+                if entry.seq>values[1] and #page<32 then table.insert(page,Suncoast.copy(entry)) end
+            end
+            cb(page);return
+        end
+        if string.find(sql,"FROM sunday_journal",1,true) then
+            local page={}
+            for _,entry in sundayRows do
+                if entry.id>values[1] and #page<32 then table.insert(page,Suncoast.copy(entry)) end
+            end
+            cb(page);return
+        end
+        assert(string.find(sql,"ORDER BY anchor, boundary, track, gate, desk, id LIMIT 32",1,true))
+        local rows={}
+        for _,row in persisted do
+            if row.id>values[1] then table.insert(rows,{desk=0,id=row.id,anchor=row.id,payload=row.payload}) end
+        end
+        for _,row in deskRows do
+            if row.id>values[2] then table.insert(rows,row) end
+        end
+        for _,row in trailRows do
+            if row.id>values[3] then table.insert(rows,row) end
+        end
+        for _,row in valetRows do
+            if row.id>values[4] then table.insert(rows,row) end
+        end
+        for _,row in nightRows do
+            if row.id>values[5] then table.insert(rows,row) end
+        end
+        table.sort(rows,function(a,b)
+            if a.anchor~=b.anchor then return a.anchor<b.anchor end
+            local x=a.boundary or (if a.desk==1 then a.id else 0)
+            local y=b.boundary or (if b.desk==1 then b.id else 0)
+            if x~=y then return x<y end
+            local ta=a.track or (if a.desk==2 then a.id else 0)
+            local tb=b.track or (if b.desk==2 then b.id else 0)
+            if ta~=tb then return ta<tb end
+            local va=a.gate or (if a.desk==3 then a.id else 0)
+            local vb=b.gate or (if b.desk==3 then b.id else 0)
+            if va~=vb then return va<vb end
+            if a.desk~=b.desk then return a.desk<b.desk end
+            return a.id<b.id
+        end)
+        while #rows>32 do table.remove(rows) end
+        cb(rows)
+    end,
     insert=function(sql,v,cb)
+        if string.find(sql,"INSERT INTO southside_log",1,true) then
+            yardWrites+=1
+            local function commit(err,lost)
+                if err then cb(nil,err);return end
+                if #yardRows+1~=v[1] then return cb(nil,"duplicate") end
+                table.insert(yardRows,{seq=v[1],book=v[2],body=Suncoast.copy(v[3])})
+                if lost then cb(nil,"unconfirmed") else cb(v[1]) end
+            end
+            if yardWait then yardCallback=commit else commit() end
+            return
+        end
+        if string.find(sql,"INSERT INTO sunday_journal",1,true) then
+            sundayWrites+=1
+            local function commit(err)
+                if err then cb(nil,err);return end
+                for _,row in sundayRows do if row.crew==v[1] and row.rev==v[2] then return cb(nil,"duplicate") end end
+                local id=#sundayRows+1
+                table.insert(sundayRows,{id=id,crew=v[1],rev=v[2],payload=Suncoast.copy(v[3])});cb(id)
+            end
+            if sundayWait then sundayCallback=commit else commit() end
+            return
+        end
         assert(string.find(sql,"recovery_slips",1,true))
         inserts+=1
         if waiting then saveCallback=cb;delayed=v[1];return end
-        table.insert(persisted,1,{id=inserts,payload=v[1]});cb(inserts)
+        if string.find(sql,"INSERT INTO night_slips",1,true) then
+            local id=#nightRows+1
+            table.insert(nightRows,{desk=4,id=id,anchor=if persisted[1] then persisted[1].id else 0,boundary=#deskRows,track=#trailRows,gate=#valetRows,payload=v[1]})
+            cb(id)
+        elseif string.find(sql,"INSERT INTO valet_slips",1,true) then
+            local id=#valetRows+1
+            table.insert(valetRows,{desk=3,id=id,anchor=if persisted[1] then persisted[1].id else 0,boundary=#deskRows,track=#trailRows,payload=v[1]})
+            cb(id)
+        elseif string.find(sql,"INSERT INTO pursuit_slips",1,true) then
+            local id=#trailRows+1
+            table.insert(trailRows,{desk=2,id=id,anchor=if persisted[1] then persisted[1].id else 0,boundary=#deskRows,payload=v[1]})
+            cb(id)
+        elseif string.find(sql,"INSERT INTO dispatch_slips",1,true) then
+            local id=#deskRows+1
+            table.insert(deskRows,{desk=1,id=id,anchor=if persisted[1] then persisted[1].id else 0,payload=v[1]})
+            cb(id)
+        else
+            local id=if persisted[1] then persisted[1].id+1 else 1
+            table.insert(persisted,1,{id=id,payload=v[1]});cb(id)
+        end
     end,
 }
 local net={on=function(name,fn) requests[name]=fn end,emit=function(id,event,data)

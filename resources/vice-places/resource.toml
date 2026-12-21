@@ -1,0 +1,7 @@
+description = "Vice Life • City Guide, shop counters and parking"
+version = "0.8.0"
+server_scripts = ["shops.luau", "house.luau", "lane.luau", "sunset-store.luau", "pin-book.luau", "one-pin.luau", "street.luau", "sunset.luau", "server.luau"]
+client_scripts = ["pin.luau", "evening.luau", "phone.luau", "street-client.luau", "client.luau"]
+
+ui_page = "ui/index.html"
+files = ["ui/index.html", "ui/evening.css", "ui/evening.js"]

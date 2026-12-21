@@ -4,10 +4,23 @@ SuncoastField={}
 function SuncoastField.new(api)
     local self={run=nil,serial=0}
     local MODEL="01a1ae9ab2380f78" -- Dominator, build 196 public vehicle catalog.
+    local PARAGON="d97cb42a0c5cc67d" -- Paragon, public FasterMP vehicle catalog.
+    local TEMPESTA="c5dfeb180225a12a" -- Tempesta, FasterMP peds/vehicles.txt
+    local function modelFor(r)
+        if r.job and r.job.order==6 then return TEMPESTA end
+        return if r.job and r.job.order==5 then PARAGON else MODEL
+    end
     local function distance(a,b)
         if not a or not b then return math.huge end
         return math.sqrt((a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2)
     end
+    local function atBay(r,pos)
+        if r.job and r.job.transfer then
+            return (pos.x-r.bay.x)^2+(pos.y-r.bay.y)^2<=25^2
+        end
+        return distance(pos,r.bay)<=4
+    end
+    self.atBay=atBay
     local function point(p)
         if type(p)~="table" then return false end
         for _,k in {"x","y","z"} do if type(p[k])~="number" or p[k]~=p[k] or math.abs(p[k])>=100000 then return false end end
@@ -72,7 +85,7 @@ function SuncoastField.new(api)
     local function exact()
         local r=self.run;if not r or not r.object then return nil end
         local o=api.object(r.object)
-        if not o or o.id~=r.object or o.kind~="vehicle" or o.model~=MODEL or o.ambient~=false or o.zone~=0 or not point(o.pos) then return nil end
+        if not o or o.id~=r.object or o.kind~="vehicle" or o.model~=modelFor(r) or o.ambient~=false or o.zone~=0 or not point(o.pos) then return nil end
         local owner=api.player(o.owner)
         if not owner or not member(owner.key) or owner.zone~=0 then return nil end
         return o,owner
@@ -85,6 +98,10 @@ function SuncoastField.new(api)
     self.live=live
     self.distance=distance
     self.safeFoot=safeFoot
+    self.stopped=stopped
+    self.point=point
+    self.players=api.players
+    self.clearance=clearance
     self.exact=exact
     self.revise=revise
     -- A surviving network ID says nothing about the local copies or seats.
@@ -135,7 +152,7 @@ function SuncoastField.new(api)
             self.serial+=1
             self.run={serial=self.serial,revision=1,stage="survey",host=p.key,members={{key=p.key,name=p.name}},ready={}}
             if partner then table.insert(self.run.members,{key=partner.key,name=partner.name}) end
-            say("Vehicle lab opened. Walk a clear lot first. Host marks target and bay; all members approve this lab separately. Keep your approach car accessible.")
+            if not args.dispatch then say("Vehicle lab opened. Walk a clear lot first. Host marks target and bay; all members approve this lab separately. Keep your approach car accessible.") end
             return true,self.view()
         end
         local r=self.run
@@ -165,6 +182,8 @@ function SuncoastField.new(api)
             r.ready[p.key]=r.revision;return true,self.view()
         end
         if verb=="spawn" then
+            if r.job and r.job.order==6 and (r.job.walk or r.job.phase~="admitted" or not r.job.sealed or not r.job.address or not r.job.via) then return false,"Night release unavailable." end
+            if r.job and r.job.order==5 and (r.job.walk or r.job.phase~="admitted" or not r.job.gate) then return false,"No live vehicle clearance." end
             if p.key~=r.host or not api.admin(src) or r.stage~="survey" or r.object or r.spawnAttempted then return false,"One host-requested spawn is allowed per lab." end
             if not r.target or not r.bay or tonumber(args[2])~=r.serial or tonumber(args[3])~=r.revision then return false,"Review and supply the field lab number and current version to spawn." end
             for _,m in r.members do
@@ -176,9 +195,12 @@ function SuncoastField.new(api)
                 if d>100 or d<CLEARANCE then return false,string.format("%s is %.1f m from red. Stand 8–100 m away.",m.name,d) end
             end
             local clear,reason=clearance(r.target)
-            if not clear then return false,reason.." Use /suncoastfield check." end
+            if not clear then
+                if r.job then return false,reason.." Leave red clear before placement." end
+                return false,reason.." Use /suncoastfield check."
+            end
             r.spawnAttempted=true;r.stage="spawning"
-            local ok,id=pcall(api.spawn,src,MODEL,{handoff=true,at={r.target.x,r.target.y,r.target.z},heading=r.target.heading})
+            local ok,id=pcall(api.spawn,src,modelFor(r),{handoff=true,at={r.target.x,r.target.y,r.target.z},heading=r.target.heading})
             if not ok or type(id)~="number" then r.stage="needs review";return false,"Spawn was not confirmed. No automatic retry. Close this test only after accounting for any car." end
             r.object=id;r.stage="live"
             say("Assigned Dominator object "..id..". Confirm one copy on each PC. Text identity is this object ID, not its paint or plate. Use inspect on foot beside it.")
@@ -187,7 +209,7 @@ function SuncoastField.new(api)
         if verb=="inspect" then
             local o=exact()
             if r.stage~="live" or not o or not safeFoot(p) or distance(p.pos,o.pos)>8 then return false,"Inspect the exact assigned target on foot within 8 metres; never substitute a look-alike." end
-            r.inspected=true;say(p.name.." inspected assigned object "..r.object..". Take turns driving, try the passenger seat, then approach the marked bay.")
+            r.inspected=true;say(p.name.." inspected assigned object "..r.object..". One driver only. Meet your partner at the bay.")
             return true,self.view()
         end
         if verb=="intake" then
@@ -200,7 +222,8 @@ function SuncoastField.new(api)
             if not o or type(o.quiet)~="number" or o.quiet>2 or o.riders~=0 or not r.emptySince or api.now()-r.emptySince<3 or not r.sampleAt or api.now()-r.sampleAt>2 or distance(o.pos,r.samplePos)>0.15 then return false,"Cannot confirm a fresh, empty, stationary assigned car for three seconds. Leave it in place and investigate." end
             for _,m in r.members do local q=live(m.key);if not safeFoot(q) or distance(q.pos,o.pos)>20 then return false,"Both crew members must be connected, still and on foot within 20 metres. Nobody is ejected." end end
             for _,q in api.players() do if q.zone==0 and (q.car==nil or (q.car and q.car.object==r.object)) then return false,"An occupant or unreadable seat report blocks release." end end
-            if not api.remove(r.object) then return false,"Release not confirmed; the target remains assigned. Do not spawn a replacement." end
+            local ran,removed=pcall(api.remove,r.object)
+            if not ran or not removed then return false,"Release not confirmed. Stop here and ask the host to review. Do not spawn a replacement.",true end
             r.stage="released";r.holding=false;say("Assigned empty target released. Your approach vehicle was untouched. No payout or reputation change.")
             return true,self.view()
         end
@@ -221,7 +244,13 @@ function SuncoastField.new(api)
         for _,m in r.members do
             if not live(m.key) then return stopAssigned("A crew member left Free Roam.") end
         end
-        if type(o.quiet)=="number" and o.quiet<=2 and o.riders==0 then
+        local empty=o.riders==0
+        if empty and r.job and (r.job.order>=4 or r.job.transfer) then
+            for _,q in api.players() do
+                if q.zone==0 and (q.car==nil or (q.car and q.car.object==r.object)) then empty=false;break end
+            end
+        end
+        if type(o.quiet)=="number" and o.quiet>=0 and o.quiet<=2 and empty then
             if not r.emptySince or not r.sampleAt or at-r.sampleAt>2 or distance(o.pos,r.samplePos)>0.15 then r.emptySince=at end
         else r.emptySince=nil end
         r.sampleAt=at;r.samplePos={x=o.pos.x,y=o.pos.y,z=o.pos.z}
@@ -237,7 +266,16 @@ function SuncoastField.new(api)
                 end
             end
         end
-        if type(o.quiet)~="number" or o.quiet>2 or distance(o.pos,r.bay)>4 or not driver or not stopped(driver) or not driver.car or driver.car.object~=r.object or not driver.car.driver or (r.job and (not point(driver.pos) or distance(driver.pos,o.pos)>6 or not o.riders or o.riders<1)) then r.holdAt=nil;r.holdOwner=nil;r.holdSample=nil;return end
+        if type(o.quiet)~="number" or not (o.quiet>=0 and o.quiet<=2) or not atBay(r,o.pos) or not driver or not stopped(driver) or not driver.car or driver.car.object~=r.object or not driver.car.driver or (r.job and (not point(driver.pos) or distance(driver.pos,o.pos)>6 or not o.riders or o.riders<1)) then r.holdAt=nil;r.holdOwner=nil;r.holdSample=nil;return end
+        if r.job and (r.job.order==6 or (r.job.order==5 and r.job.route=="Wide")) and not r.job.passed then
+            r.holdAt=nil;r.holdOwner=nil;r.holdSample=nil;return
+        end
+        if r.job and (r.job.order>=4 or r.job.transfer) and (o.riders~=1 or member(driver.key).role~="driver") then
+            r.holdAt=nil;r.holdOwner=nil;r.holdSample=nil;return
+        end
+        if r.job and r.job.transfer and at-r.job.picked<r.job.transfer.metres/70 then
+            r.holdAt=nil;r.holdOwner=nil;r.holdSample=nil;return
+        end
         if not r.holdSample or at-r.holdSample>2 then r.holdAt=at;r.holdOwner=driver.key end
         r.holdSample=at
         if r.holdOwner~=driver.key then r.holdAt=at;r.holdOwner=driver.key end

@@ -1,8 +1,40 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"><title>Vice Life Wardrobe</title></head><body>
-<main id="panel" hidden><header><div><small>VICE LIFE</small><h1>Character & wardrobe</h1><p>Try a mannequin, choose a character preset, and keep your favourite looks.</p></div><button id="close">Close · Esc</button></header>
-<nav><button id="characters">Characters</button><button id="clothing-tab">Clothing</button><button id="saved-tab">Saved looks</button><button id="base">Return to original character</button></nav>
-<p id="status" role="status">Ready.</p><section id="catalog"><div class="filters"><select id="category" aria-label="Character category"></select><input id="search" placeholder="Search model names" aria-label="Search model names"></div><div id="models"></div></section>
-<section id="clothing" hidden><h2>Clothing workshop</h2><p id="body-info">Reading your current character…</p><p>Body tags are catalog hints. Inspect every outfit on the mannequin before applying.</p><div id="garment-controls"></div><button id="preview-outfit">Preview this outfit</button></section>
-<section id="saved" hidden><label>Name this current look or completed outfit<input id="name" maxlength="32" placeholder="My everyday outfit"></label><button id="save">Save current look</button><button id="refresh">Refresh saved looks</button><div id="looks"></div><p>Saved presets and outfits are free to wear. Base-character clothing stays under the game’s save system.</p></section>
-<footer><div><strong id="preview-status">No mannequin preview</strong><p>Mannequins appear three metres ahead of your player.</p><label id="outfit-check" hidden><input id="checked" type="checkbox"> I can see the chosen top, trousers and shoes correctly.</label></div><button id="inspect" disabled>Inspect in world</button><button id="cancel">Cancel preview</button><button id="apply" disabled>Apply previewed look</button></footer>
-<aside>Free clothing workshop prototype. Compatibility and multiplayer visibility require in-game checks. Purchases remain disabled.</aside></main><script src="models.js"></script><script src="garments.js"></script><script src="menu.js"></script></body></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="vice.css"><link rel="stylesheet" href="style.css"><title>Vice Life · Wardrobe</title></head>
+<body><main id="panel" hidden aria-label="Wardrobe">
+<header><div class="mast">
+<svg viewBox="0 0 62 52" aria-hidden="true"><path fill="#ff9c61" d="M3 26a28 28 0 0 1 56 0zM2 29h58v3H2z"/><path fill="#83dfc3" d="M1 35h60v3H1zm1 6h43L23 51H9v-3h12l9-4H2zm47 0h11v3H43zM35 48h23v3H28z"/></svg>
+<div><strong>VICE LIFE</strong><span>Wardrobe</span></div></div><button id="close" aria-label="Close Wardrobe">×</button></header>
+<section class="ticket"><div><small>Private fitting room</small><h1 id="screen">Character presets</h1><p id="hint">Try a mannequin before changing your look.</p></div><svg aria-hidden="true" viewBox="0 0 152 76" fill="none" stroke="#12363a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="95" cy="38" r="35" fill="#ff9757" stroke="none"/><path d="M55 37h80M56 44h80M58 51h73M62 58h63" stroke="#ffe5b7" stroke-width="2"/>
+<path d="M56 18c0-14 22-14 22-1 0 8-11 9-11 15v4M67 35L19 57c-6 3-5 8 3 8h90c9 0 9-6 4-8L67 35Z" stroke-width="4"/><path d="M54 32l-17 7-11 13 13 7 5-6v19h46V53l6 6 13-7-12-13-17-7c-4 13-22 13-26 0Z" fill="#72cfb7"/><path d="M49 34c5 19 31 19 36 0M45 66h44M75 50h9v8l-4 2-5-2z" stroke-width="2"/><path d="M123 8v18m-9-9h18M135 32v10m-5-5h10M20 28v8m-4-4h8" stroke-width="2.4"/>
+</svg></section>
+<nav class="tabs" aria-label="Wardrobe"><button id="profile-tab" aria-pressed="false">My ID</button><button id="characters" aria-pressed="true">Characters</button><button id="clothing-tab" aria-pressed="false">Clothing</button><button id="saved-tab" aria-pressed="false">Saved looks</button></nav>
+<p id="status" role="status" aria-live="polite"></p>
+<section id="profile" class="scroll" hidden>
+<article class="identity-card"><small>VICE CITY &nbsp; / &nbsp; RESIDENT</small>
+<strong id="resident">New in town</strong><span id="return-mode">Choose a face below or keep your current character.</span>
+<div class="actions" id="person-actions" hidden><button id="wear-person">Wear</button><button id="auto-person">Use on join</button><button id="forget-person">Unpin</button></div></article>
+<div class="creator-step"><b>01 &nbsp; Find your look</b><p>Only you see the mannequin. Try another face or apply one you like.</p>
+<div class="line"><select id="person-body" aria-label="Character group"><option value="Women">Women</option><option value="Men">Men</option></select><select id="person-style" aria-label="Character style"><option value="casual">Everyday</option><option value="nightlife">Night out</option><option value="formal">Tailored</option><option value="activewear">Sport</option></select></div>
+<div class="actions"><button id="try-face">Preview next face</button><button id="dress-person">Choose clothes</button></div></div>
+<div class="creator-step"><b>02 &nbsp; Keep what you’re wearing</b><p>Save a private character for Free Roam. Your account name stays the same.</p>
+<div class="save-row"><input id="nickname" maxlength="32" placeholder="Character name" aria-label="Character name"><button id="nickname-key" hidden>Keyboard</button></div>
+<label class="opt-in"><input type="checkbox" id="on-join"> Wear this look when I join</label>
+<button class="primary" id="keep-person">Keep current character</button>
+<div id="person-question" class="delete-question" hidden><p id="person-prompt"></p><div class="actions"><button id="abort-person">Go back</button><button id="confirm-person">Confirm</button></div></div></div>
+</section>
+<section id="catalog">
+<div class="filters"><select id="category" aria-label="Character category"></select><input type="search" id="search" placeholder="Search models" aria-label="Search model names" maxlength="80"><button id="search-key" hidden>Keyboard</button></div>
+<div class="line pager"><small id="count"></small><button id="prev" aria-label="Previous page">‹ Prev</button><button id="next" aria-label="Next page">Next ›</button></div>
+<div class="scroll" id="model-list"><div class="grid" id="models"></div><p id="no-match" class="empty" hidden>No matching presets. Clear the search or change category.</p></div></section>
+<section id="clothing" class="scroll" hidden><p id="body-info">Reading your current character…</p><div class="line" id="rack"><label for="collection">Collection</label><select id="collection"><option value="free">Everyday · Free</option><option value="shop">Boutique · $35–65</option><option value="owned">My closet</option></select></div><p id="my-bag" class="fine"></p><div id="garment-controls"></div><button id="preview-outfit" class="primary">Preview this outfit</button></section>
+<section id="saved" class="scroll" hidden><label for="name">Name your current look</label><div class="save-row"><input id="name" maxlength="32" placeholder="Everyday outfit" autocomplete="off"><button id="name-key" hidden>Keyboard</button><button id="save" class="primary">Save current look</button></div>
+<div class="line"><small id="saved-count">Your collection</small><button class="quiet" id="refresh">↻ Refresh</button></div>
+<div id="looks" class="grid"></div><p class="empty" id="empty-looks" hidden>Save your current look above to wear it again later.</p>
+<p class="fine">Base-character clothing stays in the game’s save system.</p></section>
+<footer id="fitting"><strong id="preview-status">No mannequin preview</strong><p id="preview-help">Leave three metres clear in front of you.</p><label id="outfit-check" hidden><input id="checked" type="checkbox"> I can see the chosen top, trousers and shoes correctly.</label>
+<section id="checkout" hidden><span id="basket"></span><button id="price">Check shop price</button><div id="quote-box" hidden><p id="total"></p><div class="actions"><button id="pass">Keep browsing</button><button class="primary" id="purchase">Buy</button></div></div></section>
+<div class="actions"><button id="inspect" disabled>Inspect in world</button><button id="cancel">Cancel preview</button><button class="primary" id="apply" disabled>Apply look</button></div></footer>
+<div class="foot"><button id="base">Return to original character</button><b>Free preview</b><span>Esc · Close</span></div>
+</main><script src="models.js"></script><script src="garments.js"></script><script src="menu.js"></script><script src="keys.js"></script></body></html>

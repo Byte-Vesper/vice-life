@@ -22,7 +22,7 @@ print("PASS: preview whitelist, mannequin-only changes, loading, cancel, apply r
 BODY_HINTS["0123456789abcdef"]=2
 local clothes={}
 for _,category in {"Tops","Trousers","Shoes"} do
-    for id,piece in GARMENTS do if piece.category==category and piece.gender==2 then table.insert(clothes,id);break end end
+    for id,piece in GARMENTS do if not piece.price and piece.category==category and piece.gender==2 then table.insert(clothes,id);break end end
 end
 commands.wardrobe();request("clothing");assert(reply.ok)
 clock+=3;request("outfit-preview",{items=clothes});tick();assert(reply.ok and messages[#messages].clothing==true)

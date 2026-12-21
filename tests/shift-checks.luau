@@ -16,6 +16,7 @@ local function act(id,action)
 end
 local function pair()
     local s=view(1)
+    if s.phase=="complete" then act(1,"desk");s=boards[1] end
     for _,a in s.actions do if a.label=="Invite Riley" then act(1,a.id);return end end
     error("no partner")
 end

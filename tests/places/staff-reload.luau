@@ -1,0 +1,8 @@
+events.resource_started()
+local id,clerk=next(actors)
+assert(clerk and clerk.interact=="Try on a look" and clerk.z==5 and get(1).locations[1].staff)
+fail=true;cmd(1,"remove")
+assert(actors[id] and rows.southside)
+assert(ask(1,"visit")["places:open"].kind=="style")
+validate()
+print("PASS: unchanged counter survives restart and failed storage, visiting still works")

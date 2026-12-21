@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="vice.css"><link rel="stylesheet" href="style.css"><title>Vice Life · Delivery board</title></head>
+<body><main id="panel" hidden aria-label="Delivery board">
+<header><div class="mast">
+<svg viewBox="0 0 62 52" aria-hidden="true"><path fill="#ff9c61" d="M3 26a28 28 0 0 1 56 0zM2 29h58v3H2z"/><path fill="#83dfc3" d="M1 35h60v3H1zm1 6h43L23 51H9v-3h12l9-4H2zm47 0h11v3H43zM35 48h23v3H28z"/></svg>
+<div><strong>VICE LIFE</strong><span>Courier service</span></div></div><button id="close" aria-label="Close Delivery board">×</button></header>
+<section class="ticket"><div><small id="reference">Two-player jobs</small><h1 id="heading">Co-op deliveries</h1><p id="subtitle">Loading your crew…</p></div><svg aria-hidden="true" viewBox="0 0 152 76" fill="none" stroke="#12363a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="95" cy="38" r="35" fill="#ff9757" stroke="none"/><path d="M55 37h80M56 44h80M58 51h73M62 58h63" stroke="#ffe5b7" stroke-width="2"/>
+<path d="M12 65h131M4 42h17M10 34h15M7 51h9"/><path d="M24 23h71v34H24z" fill="#8adfc3"/><path d="M95 32h20l14 14 7 3v8H95Z" fill="#398b83"/><path d="M102 36h11l10 10h-21z" fill="#ffefcb" stroke-width="2"/><path d="M94 51H25M122 52h8"/><g fill="#14383b" stroke="#ffeec7" stroke-width="2"><circle cx="46" cy="57" r="10"/><circle cx="112" cy="57" r="10"/></g><path d="M46 57h.1M112 57h.1" stroke="#80dac3" stroke-width="8"/><path d="M44 37h30m-8-8 8 8-8 8" stroke-width="4"/>
+</svg></section>
+<nav class="tabs" aria-label="Delivery board"><button id="route-tab" aria-pressed="true">Crew & route</button><button id="receipt-tab" aria-pressed="false">My receipt</button></nav>
+<p id="status" role="status" aria-live="polite" hidden></p>
+<div class="scroll" id="sheet"><div id="details"></div><div id="actions"></div></div>
+<footer class="foot"><button id="refresh">↻ Refresh</button><b>Online pay</b><span>Esc · Close</span></footer>
+</main><aside id="road-hud" hidden aria-label="Delivery progress"></aside><script src="menu.js"></script><script src="keys.js"></script></body></html>

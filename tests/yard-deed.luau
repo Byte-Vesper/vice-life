@@ -1,0 +1,17 @@
+firstOffer()
+use(1,"yHalf");use(2,"yHalf");use(1,"ySign")
+local stale=boards[2].stamp
+use(2,"yLess");try(2,"ySign",stale)
+assert(boards[1].yard.total==11750 and not boards[1].yard.members[1].signed and not offeredTo(1,"ySign"))
+use(1,"yRest");assert(boards[1].yard.after==-250 and not offeredTo(1,"ySign"))
+use(2,"ySign");try(1,"ySign");assert(not boards[1].yard.deed and boards[2].yard.balance==6000)
+use(1,"yRoster");use(1,"yName");assert(not boards[2].yard.members[2].signed)
+use(1,"yHome");use(1,"yFund");use(1,"ySign");assert(boards[1].yard.balance==12000 and boards[2].yard.balance==6000)
+private(boards[1].yard);private(boards[2].yard)
+use(1,"yRoster");choice(1,"Propose owner · Other");assert(#boards[1].yard.members==3 and not boards[1].yard.members[1].signed)
+use(1,"yRoster");use(1,"yDrop3");use(1,"yHome")
+use(1,"ySign");use(1,"yRetract");use(1,"ySign")
+office(3);try(3,"yVisit1",boards[1].stamp);assert(not boards[3].yard.members)
+use(1,"yExit");assert(boards[1].badge.points==750 and offeredTo(1,"solo"))
+local awayFounder=people[1];people[1]=nil
+print("PASS: Buyout gate, private amounts, underfunded buyer, revised split, changed crew, stale partner signature, ordinary dispatch")

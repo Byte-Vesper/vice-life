@@ -1,8 +1,38 @@
 # Where Vice Life is going
 
+**Alpha 20 and 19** · Face a friend to start a courier run or an evening out. Both use the interaction list. The game handles ordinary shop robberies. [Try these controls together](STREET-TEST.md).
+
+**Alpha 18** · The One Pin Club lets a shared miss lead to a later outing and a private booth souvenir. [Two visits together](SUNSET-TEST.md).
+
+**Alpha 17** · Sunset Doubles gives two friends separate clues and one saved score. Point out a spare without voice, hand off a ball or play solo. The longer outing adds the diner, a public pier and one private keepsake. [Shared playtest](SUNSET-TEST.md).
+
+**Alpha 16** · Share a doorstep in Free Roam. Offer a second key, leave the porch light on and bring coffee or supper home for your partner. Each resident keeps their own closet and parking bay. Bring out an owned car at a clear bay through Online. [Shared playtest](LIFE-TEST.md).
+
+**Alpha 15** · City Guide adds 18 approximate salon destinations. Use the game’s chair if available. The wardrobe keeps the original 2,347 free choices and adds 623 shirts, hoodies and shorts for Online cash. A purchase is private to one player. [Shared playtest](LIFE-TEST.md).
+
+**Alpha 14** · My ID adds a private character to the wardrobe. Preview everyday, nightlife, sport and tailored presets, dress your chosen character, then save a manual or automatic return. Individual face sculpting and custom body assembly are outside this build. [Shared playtest](LIFE-TEST.md).
+
+**Alpha 13** focuses on storefronts and meetups. Both players saw the two phone tiles on Alpha 12 and reported a rooftop circle at Slinger Southside. [Check that block first](CITY-TEST.md), then try another unmarked stop and one saved entrance on two PCs. Confirm visibility, GPS release and a return to ordinary movement before expanding the system.
+
+**Alpha 12** adds the [City Guide outing](CITY-TEST.md). Check how easily two players can meet at the same shop, use the wardrobe, find a parked car and browse live inventory without typing. Verify the real game controls, physical positions and return to movement before placing more clerks.
+
+**Alpha 11** puts the [Southside parts run](YARD-TEST.md) on the game phone, lets the runner work at the trunk and quiets the driving display. The full Alpha 10 trip worked for two players. Next, check one trip on two PCs to see whether both players can stay in the world from invite to receipt. Use the results to decide which interactions to bring to other jobs.
+
 We want a small group of friends to build a life together. The long-term goal is a persistent world for one to four players, where buying a first car together matters as much as a big night out. The first alpha concentrates on a pair.
 
 ## Alpha playtest
+
+**Alpha 8** adds [The Family Offer](PLAYTEST.md). Test one paper closing and the first three jobs in a pair. Optional checks cover the branch hold, saved first leg, solo fallback and guest privacy. A later milestone can add rival quotations and client references. Real transfers require a confirmed all-or-nothing transaction for every payer and the title.
+
+**Alpha 7** adds [Sundays Off](SUNDAYS-PLAYTEST.md). Verify role changes, interruption and return, signature changes and both paper totals. Reuse that book at closing.
+
+**Alpha 6** adds [The Last Key](LAST-KEY-PLAYTEST.md). Try both walk-throughs together at any rank, then test physical recoveries when eligible. Verify the night desk’s two route legs, single Tempesta, separate credits and K receipt after reconnecting. Keep the jacket on display until validated clothing support is available.
+
+**Alpha 5** adds [White Glove](WHITE-GLOVE-PLAYTEST.md). Check the on-foot booking, exit and inspection together first. Later, test a Professional recovery, return through the arch, compare the zero deduction and verify the brass tag on reconnect.
+
+**Alpha 4** is the [Last Stop playtest](LAST-STOP-PLAYTEST.md). Confirm the radio handoff and an intentional miss, then recover one parked car in an uninterrupted session. Check both cooldowns, individual credits, the locker patch, rank and unchanged wallets. Verify the showroom with physical keyboards on both PCs. A moving physical target and paid Suncoast jobs remain future work.
+
+The original four-module checks follow for regression testing. Skip them during a focused Last Stop session.
 
 Use a trusted server, separate player identities and a backup. Record both client builds and the server build. Keep the same friends together for the evening.
 

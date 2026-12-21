@@ -1,0 +1,42 @@
+assert(shift.ready and try(1,"view").badge.points==7500 and try(2,"view").badge.rank=="Elite")
+assert(boards[1].firstValet=="P-1" and boards[1].receipt.id=="P-8")
+assert(SuncoastDispatch.award(6,7500)==0 and SuncoastDispatch.award(6,7499)==500 and SuncoastDispatch.award(6,0)==125)
+use(1,"sixth");use(1,"mode");assert(boards[1].walk);use(1,"mode")
+nightSurvey(false,true)
+assert(not boards[1].walk and boards[1].role=="spotter")
+people[2].pos.x=3;use(2,"sign");use(1,"address2");use(2,"seal1");use(1,"via1")
+assert(boards[1].phase=="admitted" and not offeredTo(2,"place"))
+use(1,"place");assert(spawns==originalSpawns and not world[42])
+people[2].pos.x=19;local stale=boards[1].stamp;use(1,"place");try(1,"place",stale)
+assert(spawns==originalSpawns+1 and world[42].model=="c5dfeb180225a12a")
+people[2].pos.x=3;use(2,"inspect");assert(boards[1].phase=="search")
+waitSteps(4);use(2,"inspect");assert(not offeredTo(1,"pickup"));use(2,"pickup")
+local function moveUnit(id,x,n)
+    people[id].car={object=42,driver=true}
+    people[id].pos.x=x;world[42].pos.x=x
+    waitSteps(n)
+end
+world[42].riders=1;moveUnit(2,30,6)
+assert(boards[1].phase=="signal" and not field.run.holdAt)
+people[2].car=false;moveUnit(1,55,2);assert(not offeredTo(1,"lane1"))
+people[1].car=false;people[1].pos.x=30
+world[42].riders=2;moveUnit(2,55,1);assert(not offeredTo(1,"lane1"))
+world[42].riders=1;people[2].velocity.x=4;waitSteps(1);assert(not offeredTo(1,"lane2"))
+people[2].velocity.x=0;world[42].quiet=5;waitSteps(1);assert(not offeredTo(1,"lane2"))
+world[42].quiet=0;people[2].pos={};waitSteps(1);assert(not offeredTo(1,"lane2"))
+people[2].pos={x=55,y=0,z=0};people[3].car=nil;waitSteps(1);assert(not offeredTo(1,"lane2"))
+people[3].car=false;waitSteps(1);assert(offeredTo(1,"lane2"))
+people[1].pos.x=15;use(1,"lane2");assert(boards[1].phase=="signal")
+people[1].pos.x=30;use(1,"lane2");assert(boards[2].phase=="returning" and not offeredTo(1,"direct"))
+moveUnit(2,30,5);assert(boards[2].phase=="returned")
+use(1,"release");assert(world[42] and inserts==0)
+people[2].car=false;world[42].riders=0;waitSteps(4)
+local oldRelease=boards[1].stamp;use(1,"release");try(1,"release",oldRelease)
+assert(#nightRows==1 and not world[42] and inserts==1)
+for id=1,2 do
+    local s=boards[id];local rec=s.receipt
+    assert(s.firstKey=="K-1" and s.nights==1 and s.badge.points==7500 and s.firstDesk=="D-1")
+    assert(rec.id=="K-1" and rec.route=="Canal / West" and rec.night.seal=="F-62" and rec.night.address=="41 Beacon St")
+    assert(rec.shares[id].rep==0 and rec.shares[id].amount==700 and not rec.shares[id].key and not rec.lot)
+end
+print("PASS: Elite from 21 receipts, role reversal, clearance, one Tempesta, signal interlock, solo-driver hold, K-1 and private credits")

@@ -1,0 +1,66 @@
+local D=SuncoastDispatch
+for _,e in {{0,"Rookie"},{499,"Rookie"},{500,"Contractor"},{1499,"Contractor"},{1500,"Specialist"},{3500,"Professional"},{7500,"Elite"}} do
+    assert(D.badge(e[1]).rank==e[2])
+end
+for i=1,3 do try(i,"view") end
+assert(boards[1].badge.points==375 and boards[2].badge.points==0)
+use(1,"third");assert(boards[1].locked and not offeredTo(1,"solo"));try(1,"solo");assert(not field.run)
+use(1,"other");joinPair();use(1,"reuse");use(1,"ready");use(2,"ready")
+try(2,"propose3");assert(field.run.job.order==1 and field.run.ready.b)
+people[1].pos.x=55;use(1,"turn");assert(not field.run.ready.a)
+people[1].pos.x=30;use(1,"ready");use(2,"ready");use(1,"dispatch")
+people[2].pos.x=3;use(2,"inspect");people[1].pos.x=5;use(1,"pickup");use(2,"wide")
+world[42].pos.x=55;waitSteps(1)
+assert(not field.run.job.bend,"An empty car cannot earn a route stamp")
+people[1].car={driver=true,object=42};world[42].riders=1;people[1].pos.x=55;waitSteps(1)
+assert(field.run.job.bend and not boards[1].turn)
+world[42].pos.x=30;people[1].pos.x=30;people[2].pos.x=30;waitSteps(5)
+people[1].car=false;world[42].riders=0;waitSteps(4);use(1,"release")
+assert(boards[1].badge.rank=="Contractor" and boards[1].badge.points==500 and boards[2].badge.points==125)
+assert(boards[1].bend==4 and boards[2].bend==4 and boards[1].receipt.shares[2].rep==125)
+use(1,"desk");joinPair();use(1,"reuse");use(1,"ready");use(2,"ready")
+local old=boards[1].stamp
+use(2,"propose3");assert(next(field.run.ready)==nil and boards[1].order==3 and boards[2].award==125)
+try(1,"dispatch",old);assert(field.run.stage=="survey")
+use(1,"ready");use(2,"ready");use(1,"dispatch")
+assert(boards[1].phase=="evidence" and not boards[1].object and not offeredTo(1,"release"))
+local token=boards[1].stamp
+for _,act in {"pickup","dispatch","verify","release","ack","plate1","date2"} do try(1,act,token) end
+try(3,"readpayment",token);assert(not boards[3].registration and not boards[3].proof and not boards[3].receipt)
+assert(not field.run.job.plate and not field.run.job.payment and spawns==3)
+use(1,"readplate");assert(not boards[1].reading,"Red is too far")
+people[1].pos.x=4;use(1,"readplate");use(2,"readpayment")
+assert(boards[1].registration=="KJ 418" and boards[2].issued=="14 May")
+use(1,"plate2");use(2,"date1");assert(not field.run.job.payment and not field.run.job.plate)
+people[2].pos.x=10;use(2,"date2");assert(not field.run.job.payment,"Moving away must invalidate the answer")
+people[2].pos.x=30;use(2,"date2")
+assert(boards[1].paymentBy=="Riley" and not offeredTo(2,"readplate") and not boards[2].target)
+try(2,"plate1",token);assert(not field.run.job.plate)
+use(1,"plate1");assert(boards[2].phase=="verify" and not boards[1].target and not boards[1].bay)
+try(1,"ack");assert(inserts==1)
+use(2,"verify");use(1,"ack");assert(not offeredTo(1,"ack") and inserts==1)
+local approved=boards[2].stamp
+try(1,"ack",approved);assert(inserts==1)
+use(2,"ack");try(2,"ack",approved);try(1,"release",approved)
+local slip=boards[1].receipt
+assert(slip.id=="D-1" and slip.id==boards[2].receipt.id and slip.total==600 and slip.rush==0 and slip.proof.paid=="16 May")
+assert(slip.shares[1].rep==250 and slip.shares[2].rep==125 and slip.shares[1].amount==300 and slip.shares[2].amount==300)
+assert(boards[1].badge.points==750 and boards[2].badge.points==250 and boards[1].standdowns==1)
+assert(#deskRows==1 and #persisted==4 and deskRows[1].anchor==4 and inserts==2 and spawns==3 and #removed==2)
+assert(not slip.shares[1].key and not slip.lot and not slip.host and not slip.file)
+print("PASS: rank boundaries, Rookie lock, Dani’s route stamp, Contractor unlock, sponsored Rookie, wrong reports, marker distance, revised offers, two acknowledgments, mixed awards and duplicate guard")
+-- Verify a cancelled inquiry and a disconnect cannot produce a standby payment.
+openDeskCase(false);use(1,"cancel");assert(inserts==2 and boards[2].phase=="board")
+openDeskCase(false);local missing=people[2];people[2]=nil;events.player_left(missing)
+assert(boards[1].phase=="board" and not boards[1].target and inserts==2)
+people[2]=missing;events.player_joined(missing)
+-- The second file spans a month boundary. Solo can complete both sides.
+openDeskCase(true)
+assert(boards[1].issued=="29 June")
+use(1,"readpayment");use(1,"date1");people[1].pos.x=0;use(1,"readplate");use(1,"plate2")
+use(1,"verify");use(1,"ack")
+assert(boards[1].receipt.id=="D-2" and boards[1].receipt.shares[1].amount==600 and boards[1].firstDesk=="D-1")
+assert(boards[1].badge.points==1000 and inserts==3 and #persisted==4)
+-- Model an Alpha 2 rollback writing another old-format vehicle return.
+table.insert(persisted,1,{id=5,payload=Suncoast.copy(seed)})
+print("PASS: stand-down cancellation, absent partner, repeat file variation and solo verification without car spawning")

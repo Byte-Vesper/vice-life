@@ -1,0 +1,46 @@
+local seq=0
+local function readDesk(id,action,stamp)
+    seq+=1
+    deskEvents["coop:desk"](id,{session=4,seq=seq,action=action,stamp=stamp or (boards[id] and boards[id].stamp)})
+    local s=boards[id];assert(s and s.seq==seq and s.session==4)
+    assert(not s.key and not s.receipts and not s.allowed and not s.cash)
+    for _,who in s.people do assert(not who.key) end
+    return s
+end
+local first=readDesk(1)
+assert(first.stage=="crew" and #first.people==2 and not first.receipt)
+assert(readDesk(1,"review").notice and #payments==0)
+people[2].key="replaced"
+assert(readDesk(1,"invite_2").notice and not readDesk(2).invite)
+people[2].key="riley";readDesk(1);readDesk(1,"invite_2")
+assert(readDesk(2).invite.name=="Morgan")
+cmd(3,"invite","2")
+assert(readDesk(2,"accept").stage=="crew","Old invitation may not accept a new inviter")
+cmd(1,"invite","2");readDesk(2);assert(readDesk(2,"accept").leader==false)
+assert(readDesk(2,"start").stage=="ready" and not marks[1])
+people[2].pos.x=300;assert(not readDesk(1).canStart)
+people[2].pos.x=0;assert(readDesk(1).canStart)
+local offer=readDesk(1).offer
+assert(offer.metres==1000 and offer.pay==250 and readDesk(2).offer.destination==offer.destination)
+local running=readDesk(1,"start")
+assert(running.job.pay==250 and running.stage=="pickup" and not running.job.key)
+wait(2);assert(readDesk(2).job.held==1 and readDesk(2).job.arrived==2)
+assert(progressLog[2].inside and progressLog[1].held==1 and progressLog[2].partner=="Morgan")
+wait(3);assert(readDesk(1).stage=="delivery")
+assert(progressLog[2].distance==1000 and progressLog[2].destination==offer.destination and progressLog[2].cargo==offer.cargo)
+wait(15);both(1000);rejected[2]=true;wait(5)
+assert(#payments==1 and readDesk(1).receipt.state=="submitted")
+assert(resultLog[1].state=="submitted" and resultLog[2].state=="owed" and resultLog[2].pay==250)
+assert(readDesk(2).canClaim and readDesk(2).receipt.state=="owed")
+assert(readDesk(1,"claim").notice and #payments==1)
+assert(readDesk(3).receipt==nil)
+local claimStamp=readDesk(2).stamp
+rejected[2]=nil;readDesk(2,"claim");readDesk(2,"claim",claimStamp)
+assert(#payments==2 and readDesk(2).receipt.state=="submitted" and readDesk(2).wait>0)
+wait(31);readDesk(1);local later=readDesk(1,"start")
+assert(later.job.id~=running.job.id)
+assert(readDesk(1,"cancel",running.stamp).job,"A previous trip cannot cancel a new one")
+assert(not readDesk(1,"cancel").job)
+assert(readDesk(1,"leave").stage=="crew" and readDesk(2).stage=="crew")
+assert(#payments==2 and balances[1]==350 and balances[2]==500)
+print("PASS: delivery board crew, stale identities and jobs, hold, real receipt paths and no replay")

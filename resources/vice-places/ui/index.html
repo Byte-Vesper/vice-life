@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="evening.css"><title>The Second Sunset</title></head>
+<body hidden><main id="card" aria-labelledby="title">
+<header><div class="brand"><svg width="40" height="34" viewBox="0 0 48 40" aria-hidden="true">
+<path fill="#ffa052" d="M2 22a21 21 0 0 1 42 0Z"/><path stroke="#ff8669" stroke-width="4" d="M0 27h43M5 33h33M13 39h16"/>
+<path stroke="#292240" stroke-width="3" d="M1 14h45M1 19h45"/></svg>
+<div>Split Palm<small>VICE CITY &nbsp; / &nbsp; AFTER HOURS</small></div></div>
+<button id="close" aria-label="Close scorecard">×</button></header>
+<div id="inside" tabindex="-1">
+<div class="eyebrow" id="eyebrow"></div><h1 id="title">The Second Sunset</h1>
+<div id="scene"></div><div id="clue"></div>
+<div id="note" aria-live="polite"></div><div id="choices"></div>
+</div>
+<footer><button id="read">Refresh</button><span>FREE PLAY</span><span>ESC &nbsp; Close</span></footer></main>
+<template id="stub-art">
+<svg class="stubart" viewBox="0 0 132 132" aria-hidden="true">
+ <circle cx="66" cy="66" r="61" fill="#ffb05b"/>
+ <path d="M9 83h113M14 94h104M27 106h77M46 118h42" stroke="#f37858" stroke-width="7"/>
+ <ellipse cx="65" cy="113" rx="49" ry="5" fill="#5f3052" opacity=".4"/>
+ <g class="candle" stroke="#32273e" stroke-width="2.5">
+ <path d="M61 32V16H70V32" fill="#91e6c9"/><path d="M61 21l9 6M61 27l9 6"/>
+ <path d="M65 15Q56 13 66 1Q77 13 65 15Z" fill="#fff7ac"/>
+ </g>
+ <g stroke="#342642" stroke-width="3.5">
+ <path d="M47 113Q31 88 49 68Q60 56 54 45C43 20 87 18 78 44Q72 57 83 68Q101 91 85 113Z" fill="#fff2cf"/>
+ <path d="M55 49H77M54 56H78" stroke="#b73047" stroke-width="4"/>
+ <path d="M24 61l-9 -5M27 52l-8 -10M35 47l-2 -9M107 60l10 -6M103 51l9 -10M96 44l2 -8" stroke-linecap="round"/>
+ </g>
+ <g class="badge" transform="rotate(-10 90 90)">
+ <rect x="75" y="83" width="53" height="26" rx="3" fill="#fff3d5" stroke="#32273e" stroke-width="2"/>
+ <rect x="77" y="85" width="49" height="7" fill="#b82e47"/>
+ <text x="101" y="104" fill="#332544" font-size="12" text-anchor="middle" font-weight="bold">STAFF</text>
+ </g>
+</svg>
+</template>
+<template id="harbor">
+<svg class="harbor" viewBox="0 0 480 145" role="img" aria-label="A striped orange sunset above the public pier">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#453269"/><stop offset="1" stop-color="#e57a88"/></linearGradient>
+<linearGradient id="sea" x2="0" y2="1"><stop stop-color="#27687e"/><stop offset="1" stop-color="#251f47"/></linearGradient>
+<clipPath id="sun"><circle cx="296" cy="78" r="55"/></clipPath>
+<path id="palm" d="M-2 76Q7 18 0 0Q-19 -12 -32 16Q-28 -8 -9 -8Q-28 -13 -41 -5Q-26 -24 -6 -12Q-18 -33 -29 -35Q-4 -33 1 -14Q13 -36 34 -27Q13 -21 9 -9Q32 -20 43 4Q17 -8 9 0Q24 2 22 22Q14 6 5 3Q12 30 8 77Z"/>
+</defs>
+<rect width="480" height="103" fill="url(#sky)"/>
+<g fill="#ffe5b8"><circle cx="163" cy="30" r="2"/><circle cx="357" cy="16" r="1.5"/><circle cx="94" cy="52" r="1.6"/><circle cx="233" cy="16" r="1"/>
+<path d="m194 41 2 7 7 2-7 2-2 7-2-7-7-2 7-2zM386 35l2 6 6 2-6 1-2 7-2-7-6-1 6-2z"/></g>
+<g class="sign" clip-path="url(#sun)"><path fill="#ffca67" d="M238 20h118v29H238zM238 53h118v8H238z"/>
+<path fill="#ff985d" d="M238 65h118v8H238zM238 78h118v6H238zM238 89h118v5H238z"/></g>
+<path fill="#40315d" d="M0 92h40V81h37v9h29V60h14v4h6v21h12V74h21v15h16V70h6v14h12V72h23v17h19V78h9v14h30v12H0zM330 100l45-11 41-2V73h20v7h44v24H330z"/>
+<path fill="url(#sea)" d="M0 98h480v47H0z"/>
+<g class="sign" fill="none" stroke="#ffa161" stroke-width="3"><path d="M246 104h84m-72 6h92m-65 7h41m-65 6h42m-6 6h37m-58 7h39"/></g>
+<path fill="none" stroke="#5fb5b7" stroke-width="2" d="M157 121h32m-17 8h45m-152 5h88m208-27h40m-68 17h65m-21 9h58"/>
+<g fill="#211b39"><use href="#palm" transform="translate(42 49) rotate(8)"/><use href="#palm" transform="translate(88 68) scale(.69)"/><use href="#palm" transform="translate(459 51) rotate(-8) scale(.75)"/>
+<path d="M0 98h216v9H0zm10 8h6v38h-6zm57 0h5v33h-5zm58 0h6v29h-6zm57 0h5v23h-5zM0 79h207v3H0zM65 73h4v28h-4zm58 0h4v28h-4zm60 0h4v28h-4z"/></g>
+</svg></template><script src="evening.js"></script></body></html>

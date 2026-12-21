@@ -1,0 +1,5 @@
+pair();cmd(1,"start")
+failAt=nWrites+1;finish()
+assert(#payments==0 and string.find(messages[#messages].text,"storage failed"))
+cmd(1,"claim");cmd(1,"start");assert(#payments==0 and not marks[1])
+print("PASS: failed commit is visible, payment blocked, new job blocked")

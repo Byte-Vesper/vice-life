@@ -1,0 +1,7 @@
+events.resource_started()
+assert(viewHouse(2).atTable=="Coffee for two" and viewHouse(1).lamp and viewHouse(1).bay)
+use(2,"eat");assert(not viewHouse(1).kept)
+local writes=requests;use(2,"eat");assert(requests==writes)
+use(2,"leave");assert(not viewHouse(2).home)
+failure=true;use(1,"release");assert(disk.rooms[a.key] and not viewHouse(1).ready)
+print("PASS: guest meal survives restart, one portion only and failed storage preserves previous home")

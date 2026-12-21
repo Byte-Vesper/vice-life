@@ -1,0 +1,14 @@
+Clothing locations adapted from GTA6Help, GTA 6 Leonida Data, stores.csv.
+https://github.com/clientswebynite-blip/gta6-leonida-data/blob/main/data/stores.csv
+https://gta6help.com/map/data/ • CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Eight approximate positions selected, some shop labels shortened, and service radii added.
+Dealer locations come from the running Online resource. Its default landmarks credit
+gtadb.org and contributors at https://map.gtadb.org under CC BY 4.0.
+City Guide artwork and scripts are original Vice Life work.
+
+Barber and salon names and approximate positions adapted from the game:barbers
+entries of GTA6Help, GTA 6 Leonida Data, data/map/places.csv (CC BY 4.0).
+https://github.com/clientswebynite-blip/gta6-leonida-data/blob/main/data/map/places.csv
+Routes and arrival radii added by Vice Life. Locations require an in-game check.
+
+Ten cafe and convenience store pins use the same places.csv source and license. Menu items, home addresses, service rules and prices are original to Vice Life.

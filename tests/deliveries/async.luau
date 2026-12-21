@@ -1,0 +1,21 @@
+-- Late commits, repeats and identity changes. Neither wallet may run ahead of the book.
+pair();cmd(1,"start")
+delay=true
+finish()
+assert(#payments==0 and #transactions==1 and not marks[1])
+cmd(1,"claim");cmd(2,"claim");cmd(1,"start");assert(#transactions==1 and not marks[1])
+pump()
+assert(#payments==0 and #transactions==2)
+cmd(1,"claim");cmd(2,"claim")
+pump()
+assert(#payments==1 and payments[1].id==1)
+people[2].key="replacement"
+flush()
+assert(#payments==1 and json.decode(dbrow).receipts.riley.state=="owed")
+cmd(2,"claim");assert(#payments==1)
+people[2].key="riley";people[2].zone=1001;cmd(2,"claim");assert(#transactions==0)
+people[2].zone=0;cmd(2,"claim");cmd(2,"claim");flush()
+assert(#payments==2 and payments[2].id==2)
+assert(json.decode(dbrow).receipts.morgan.state=="submitted")
+assert(json.decode(dbrow).receipts.riley.state=="submitted")
+print("PASS: commit before pay, no repeat or account swap payout, delayed claim by the right owner")

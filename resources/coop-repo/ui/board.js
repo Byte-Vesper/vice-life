@@ -1,8 +1,9 @@
 'use strict';
 const $ = s => document.getElementById(s);
 const board=$('board'), hud=$('hud'), controls=$('controls'), details=$('details');
-const captions={board:'Open call',invite:'Crew invitation',survey:'Review & dispatch',search:'Find the match',identified:'Pickup inspection',returning:'Return to bay 06',returned:'At the window',clearing:'Stand down',review:'Stop • Review needed',filing:'Filing receipt',complete:'Delivery signed'};
-let state, shown=false, menuKey='', noticeTimer, cancelTimer, waiting=false;
+const captions={nightdesk:'Street report',address:'Night book',seal:'Release check',approach:'Choose the approach',signal:'Signal post',nightback:'Back to the yard',concierge:'At the concierge desk',roster:'Guest list',exitplan:'Reserve an exit',admitted:'Entry approved',walkback:'On foot only',debrief:'Practice result',radio:'First sighting',relay:'Driver transmission',predict:'Which stop?',watch:'Lookout',parked:'Parking confirmed',board:'Open call',evidence:'Compare both reports',verify:'Dispatch check',standdown:'Leave the car',invite:'Crew invitation',survey:'Review & dispatch',search:'Find the match',favor:'Before the keys change hands',identified:'Pickup inspection',returning:'Return to bay 06',returned:'At the window',clearing:'Stand down',review:'Stop • Review needed',filing:'Filing receipt',complete:'Delivery signed'};
+let state, shown=false, menuKey='', noticeTimer, waiting=false;
+const orderTitle=n=>n===6?'The Last Key':n===5?'White Glove':n===4?'Last Stop':n===3?'Paid in Full':n===2?'The Lunch Box':'Two of a Kind';
 const list=v=>Array.isArray(v)?v:[];
 const cash=v=>'$'+Number(v).toLocaleString('en-US');
 const time=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
@@ -32,69 +33,670 @@ async function post(route,data={}){
 }
 async function submit(id,stamp){
   if(waiting)return;
-  waiting=true;
+  waiting=true;board.classList.toggle('waiting',true);
   try{
     const reply=await post('act',{id,stamp});
     if(!reply.ok)alertLine('Call changed. Check the refreshed board.');
     if(id==='gps' && reply.ok)alertLine('Check your map for the current objective.',true);
   }catch{alertLine('No confirmation. Refresh before trying again.');}
-  finally{waiting=false;}
+  finally{waiting=false;board.classList.toggle('waiting',false);}
 }
 function close(){post('close').catch(()=>alertLine('Use F9 and enter nui release to return to the game.'))}
 $('exit').onclick=close;
-$('refresh').onclick=()=>submit('refresh',state?.stamp);
+$('refresh').onclick=()=>submit(state?.page==='locker'?'desk':'refresh',state?.stamp);
 function crew(s){
   if(!list(s.members).length)return;
   const el=put(details,'div','','crew');
   for(const m of s.members){
     const part=put(el,'div');
-    put(part,'em',m.role+(m.me?'  /  You':''));
+    put(part,'em',(s.transfer&&m.role==='spotter'?'escort':m.role)+(m.me?'  /  You':''));
     put(part,'strong',m.name);
-    if(s.phase==='survey')put(part,'em',m.ready?'✓ Ready':'Awaiting approval',m.ready?'ready':'');
+    if(s.phase==='standdown')put(part,'em',m.ack?'✓ Copied':'Awaiting reply',m.ack?'ready':'');
+    if(s.phase==='survey'&&!s.transfer)put(part,'em',m.ready?'✓ Ready':'Awaiting approval',m.ready?'ready':'');
   }
 }
 function slip(r){
-  const el=block('Signed slip  /  '+String(r.id).padStart(4,'0')+'  •  Simulated');
-  line(el,'Crew fee',cash(r.base));
-  line(el,'Rush · '+time(r.seconds),'+'+cash(r.rush));
+  const inquiry=r.order===3;
+  const tracking=r.order===4;
+  const el=block((r.order===6?'Night return  /  '+r.id:inquiry?'Stand-down  /  '+r.id:r.order===5?'Valet return  /  '+r.id:tracking?'Last Stop  /  '+r.id:'Signed slip  /  '+String(r.id).padStart(4,'0'))+'  •  Simulated');
+  put(el,'div',slipTitle(r),'strong');
+  if(inquiry){
+    put(el,'p','Order '+r.proof.issued+'  ·  Paid '+r.proof.paid+'  ·  '+r.proof.plate);
+    put(el,'p','Mari withdrew the order. Vehicle left with the owner.','remember');
+  }else{
+    if(r.order===6 && r.night){
+      put(el,'p',r.night.address+'  ·  Release '+r.night.seal,'remember');
+      line(el,'Signal cleared',r.night.via+' → '+r.night.lane);
+    }
+    if(r.order===5 && r.valet){
+      put(el,'p',r.valet.hotel+' · '+r.valet.time+' · '+r.valet.gate+' gate','remember');
+      line(el,'Existing scrape · '+r.valet.panel,'$0');
+      put(el,'p','Recorded by the valet before pickup. No deduction.');
+    }
+    if(tracking && r.trail){
+      const t=r.trail;
+      put(el,'p',t.plate+'  ·  Stop '+t.stop+' / '+t.name+'  ·  '+t.area,'remember');
+      put(el,'p',t.rounds===1?'First sighting matched':(t.rounds-1)+' missed or skipped before pickup');
+    }
+    line(el,'Crew fee',cash(r.base));
+    line(el,'Rush · '+time(r.seconds),'+'+cash(r.rush));
+  }
   line(el,'Crew total',cash(r.total),'total');
   for(const m of list(r.shares)){
-    line(el,m.name+'  /  '+m.role,cash(m.amount));
+    line(el,m.name+'  /  '+(r.transfer&&m.role==='spotter'?'escort':m.role),cash(m.amount)+(m.rep?'  ·  +'+m.rep+' rep':''));
     if(list(m.credits).length)put(el,'p',m.credits.join('  ·  '));
   }
-  put(el,'p',r.route+'  ·  Search '+time(r.search)+'  ·  '+r.hints+' hints');
-  put(el,'p','Practice only. Wallets and reputation are unchanged.');
+  if(r.order===5)put(el,'p',(r.route==='Wide'?'Service arch verified':'Courtyard exit')+' · Inspection '+time(r.search));
+  else if(!r.transfer && !inquiry && r.order!==6)put(el,'p',r.route+'  ·  Search '+time(r.search)+'  ·  '+r.hints+' hints'+(r.bend?'  ·  Bend stamped':''));
+  put(el,'p','Company rep only. No wallet or Online XP changes.');
+}
+function keepsake(s){
+  if(!s.drawing)return;
+  const card=put(details,'section','','memory');
+  const illustration=$('drawing').content.cloneNode(true);
+  card.append(illustration);
+  const note=put(card,'div');
+  put(note,'b','“You saved lunch!”');
+  put(note,'p','Passed inspection. — Ellis');
+  put(note,'small','Filed with slip #'+s.drawing);
+}
+function standing(s){
+  if(!s.badge)return;
+  const t=s.badge;
+  const box=put(details,'section','','standing');
+  line(box,t.rank+'  /  Suncoast',t.points+' rep');
+  if(t.goal){
+    const bar=put(box,'progress');
+    bar.max=t.goal-t.floor;bar.value=t.points-t.floor;
+    put(box,'small',(t.goal-t.points)+' to '+t.nextRank+'  ·  '+t.goal+' rep');
+  }else put(box,'small','Highest company rank');
+}
+function witness(s){
+  const paper=put(details,'section','','docket');
+  put(paper,'div','Mari’s copy  /  Order 003','kicker');
+  const row=put(paper,'div','','line');
+  put(row,'b','Issued '+s.issued);
+  put(row,'strong',s.registration,'plate');
+  const stamps=put(details,'div','','checks');
+  for(const [title,person,answer] of [['Red · Plate',s.plateBy,s.registration],['Blue · Receipt',s.paymentBy,s.paid]]){
+    const check=put(stamps,'div','',person?'done':'');
+    put(check,'small',title);
+    put(check,'strong',person?'✓ '+answer:'Open');
+    if(person)put(check,'small',person);
+  }
+  if(s.phase==='evidence'){
+    const note=block(s.reading==='payment'?'Customer’s envelope':s.reading==='plate'?'Dani’s two sightings':'On foot  /  within 6 m');
+    put(note,'p',s.reading==='payment'?'“I paid the rest at the window. The older slip was just a deposit.” Pick the payment after the issue date.':s.reading==='plate'?'“Two cars, same color. Double-check the letters as well as the numbers.” Match the file above.':'Read a report at the matching marker. A pair handles one each. Solo can walk between stops.');
+  }
+}
+function radioCard(parent,s,small=false){
+  const t=s.runSheet;
+  const box=put(parent,'section','','air'+(small?' mini':''));
+  const strip=put(box,'div','','airhead');
+  put(strip,'b','DANI  /  '+String(t.round).padStart(2,'0'));
+  put(strip,'span',t.area);
+  put(strip,'strong',t.plate,'plate');
+  if(t.chosen){
+    const stop=t.chosen==='A'?t.a:t.b;
+    put(box,'div','Stop '+t.chosen+'  /  '+stop,'strong');
+    if(s.phase==='watch'){
+      line(box,t.distance==null?'Stop on foot':t.distance+' m from red',time(t.remaining));
+      const meter=put(box,'progress');meter.max=75;meter.value=t.remaining;
+    }else if(s.phase==='parked')put(box,'p','Last report · Occupants out. Waiting for the host.');
+    else put(box,'p','Assigned #'+s.object+' · Use the file plate. Leave the car empty until signing.');
+    return;
+  }
+  put(box,'p',t.clue||t.first,'radioQuote');
+  if(s.phase==='radio')put(box,'small','Next transmission in '+t.remaining+'s');
+  if(t.signA){
+    const pair=put(box,'div','','signs');
+    for(const [id,name,sign] of [['A',t.a,t.signA],['B',t.b,t.signB]]){
+      const stop=put(pair,'div');
+      put(stop,'b',id+' / '+name);put(stop,'span',sign);
+    }
+  }
+}
+function valetTag(parent,s){
+  const panel=put(parent,'div','','souvenir brass');
+  panel.append($('valetBadge').content.cloneNode(true));
+  const text=put(panel,'div');
+  put(text,'div','Ellis’s brass valet tag','kicker');
+  put(text,'div','“Every mark accounted for.”','strong');
+  put(text,'small','First return '+s.firstValet+' · '+s.valets+' filed');
+}
+function appointment(parent,s){
+  const d=s.valet;
+  const card=put(parent,'section','','valetCard');
+  const head=put(card,'div','','valetHead');
+  put(head,'span',d.hotel);put(head,'b',d.time);
+  const part=put(card,'div','','valetLine');
+  put(part,'span',d.guest+'  /  Paragon');put(part,'b',d.gate?d.gate+' gate':'Guest copy');
+  if(d.extra!=null){
+    put(card,'p','Courtyard · Short route with a tight turn.');
+    put(card,'p','Service arch · Wider exit, about '+d.extra+' m farther. Pass the arch before returning to blue.');
+  }
+  if(d.note){
+    card.append($('coupePlan').content.cloneNode(true));
+    put(card,'div','Valet report  /  Before pickup','kicker');
+    put(card,'p',d.note);
+  }
+  if(d.panel)put(card,'p',d.panel+' · Existing scrape · $0 deduction','waived');
+  if(d.route||s.object)put(card,'small',(d.route==='Wide'?'Service arch':'Courtyard')+(s.object?'  /  Assigned #'+s.object:''));
+}
+function patch(parent,s){
+  const panel=put(parent,'div','','souvenir');
+  panel.append($('nightPatch').content.cloneNode(true));
+  const info=put(panel,'div');
+  put(info,'div','Dani’s night shift patch','kicker');
+  put(info,'div','“I knew you’d pick up.”','strong');
+  put(info,'small','First earned on '+s.firstTrail+' · '+s.trails+' tracked');
+}
+function keyHook(parent,s){
+  const card=put(parent,'section','','hook');
+  card.append($('lastKey').content.cloneNode(true));
+  const body=put(card,'div');
+  put(body,'div','Hook 06  /  '+s.firstKey,'kicker');
+  put(body,'strong','“You keep the key.” — Dani');
+  put(body,'p','Night jacket · Locker display');
+  put(body,'small',s.nights+' night '+(s.nights===1?'return':'returns')+' · Replays unlocked');
+}
+function nightCard(s){
+  const n=s.night;
+  const card=put(details,'section','','nightCard');
+  const head=put(card,'div','','nightHead');
+  const title=put(head,'div');
+  put(title,'div','Suncoast   /   06','kicker');
+  put(title,'b','Night desk');
+  head.append($('nightPier').content.cloneNode(true));
+  const timeline=put(card,'div','','nightSteps');
+  for(const [i,label] of ['Address','Release','Approach','Signal'].entries()){
+    const count=[n.address,n.seal,n.via,n.lane].filter(Boolean).length;
+    put(timeline,'span',(i<count?'✓ ':'')+label,i<count?'done':i===count?'current':'');
+  }
+  if(n.address)line(card,n.address,n.seal?'Seal '+n.seal:'On file');
+  if(n.via)line(card,n.via+' approach',n.lane?n.lane+' lane':n.stopped?'At signal':'Leg 1 of 2');
+  put(card,'p',n.line);
+}
+function locker(s){
+  const top=block('Crew locker  /  Personal file');
+  line(top,'Signed returns',String(s.returns||0),'total');
+  line(top,'Confirmed stand-downs',String(s.standdowns||0));
+  if(s.firstKey)keyHook(top,s);
+  if(s.firstValet)valetTag(top,s);
+  if(s.firstTrail)patch(top,s);
+  if(s.firstDesk)put(top,'p','Mari’s commendation · Kept the keys with their owner on '+s.firstDesk,'remember');
+  if(s.bend)put(top,'p','Dani’s route stamp · Slip #'+s.bend,'remember');
+  if(s.bothRoles)put(top,'p','Radio regular · You’ve served as driver and spotter.');
+  if(!s.returns)put(top,'p',s.objective);
+  standing(s);keepsake(s);
+  for(const rec of list(s.history))slip(rec);
+}
+function checklist(s){
+  const b=block('Parent’s note  /  File 46');
+  put(b,'p',s.sticker==='rocket'?'“There’s a silver rocket on the lid. She says it gets her to the moon by recess.”':'“Look for a little green turtle. He’s missing a flipper, but he’s still fast.”','strong');
+  line(b,'Lunch box',s.box?'✓ Returned':'Waiting');
+  if(s.box)put(b,'p','Handed back by '+s.box);
+  const sheet=block('Ellis’s original sheet');
+  put(sheet,'p','“The left door was dented on Tuesday. The bumper was spotless when I checked it.”','strong');
+  line(sheet,'Old damage',s.dent?'✓ Recorded':'Waiting');
+  if(s.dent)put(sheet,'p','Logged by '+s.dent);
 }
 function clockText(s){
   return time(s.elapsed)+(s.rush?'  /  +$150':'  /  Base fee');
 }
+// Paper balances, approved actions and project state always come from the server.
+function caption(parent,title,aside){
+  const head=put(parent,'div','','caption');
+  put(head,'span',title,'kicker');
+  if(aside)put(head,'span',aside,'aside');
+  return head;
+}
+function amount(parent,title,value,accent=''){
+  const cell=put(parent,'div','','figure '+accent);
+  put(cell,'span',title);put(cell,'b',value);
+}
+function noteBox(title,text,kind=''){
+  const n=put(details,'section','','task-note '+kind);
+  if(title)put(n,'strong',title);
+  put(n,'span',text);
+}
+const permitted=(s,id)=>list(s.actions).some(a=>a.id===id);
+function ownershipRows(d,voting=false){
+  const members=list(d.members);
+  const yes=m=>voting?m.voted:m.signed;
+  const box=put(details,'section','','signatures');
+  caption(box,voting?'Owner votes':d.deed?'Owners':'Proposed owners',members.filter(yes).length+' / '+members.length+(voting?' approved':' signed'));
+  for(const m of members){
+    const row=put(box,'div','',yes(m)?'person signed':'person');
+    const name=put(row,'span',m.name);
+    if(m.me)put(name,'small','You');
+    put(row,'em',yes(m)?(voting?'✓ Approved':'✓ Signed'):'Pending');
+    if(!voting)put(row,'b',cash(m.pledge));
+  }
+}
+function sale(s,d){
+  const review=d.step==='offer', members=list(d.members);
+  const editing=permitted(s,'yName'),declining=permitted(s,'yVoid');
+  const due=d.price-(d.total||0);
+  if(review){
+    const split=put(details,'section','','funding');
+    caption(split,'Purchase price  ·  '+cash(d.price),due===0?'Fully pledged':due>0?cash(due)+' needed':cash(-due)+' over');
+    const meter=put(split,'div','','pledges');
+    for(const [i,m] of members.entries()){
+      if(!m.pledge)continue;
+      const segment=put(meter,'span','','segment ink'+i);
+      segment.style.width=(100*m.pledge/Math.max(d.price,d.total))+'%';
+    }
+  }else{
+    const title=put(details,'section','','title-sheet');
+    caption(title,'Paid in full',cash(d.price));
+    put(title,'p','Southside yard, Suncoast name, client list and expansion rights. All existing keys, gear and locker records carry over.');
+  }
+  ownershipRows(d);
+  if(!review){
+    line(block('Private account'),'Your paper balance now',cash(d.balance));
+    noteBox('Ellis',s.objective.replace(/^Ellis • /,''));
+    return;
+  }
+  if(editing||declining){
+    noteBox(editing?'Crew agreement':'Decline for everyone?',s.objective,declining?'caution':'');
+    return;
+  }
+  const wallet=put(details,'section','','private-strip'+(d.after<0?' short':''));
+  caption(wallet,'Only you  /  Paper savings','Book '+d.book);
+  const math=put(wallet,'div','','figures');
+  amount(math,'Available',cash(d.balance));
+  amount(math,'Your pledge',cash(d.charge));
+  amount(math,d.after<0?'Short by':'Left after signing',cash(Math.abs(d.after)),d.after<0?'deficit':'mint');
+  board.classList.toggle('full-crew',members.length>2);
+  const me=members.find(m=>m.me);
+  const awaiting=members.filter(m=>!m.signed).map(m=>m.name).join(' & ');
+
+  if(d.after<0)noteBox(cash(-d.after)+' short','Lower your pledge or add 24 sample deposits of $250.','caution');
+  else if(me?.signed)noteBox('Signed · Waiting for '+awaiting,'You can leave now. Changes clear all signatures.');
+  else if(due!==0)noteBox('Set your share',due>0?(members.length===1?'Cover the remaining amount to review the deed.':'Pledge the rest or let a partner cover it.'):'Reduce a pledge to match the purchase price.');
+  else noteBox('Review your share','Last signature buys the yard, name, clients and expansion rights. Changes clear signatures.');
+  put(details,'p','One vote each, even at $0. Contributions are final. No resale or transfers.','fine-print');
+}
+function ownerDesk(s,d){
+  const stats=put(details,'section','','account-pair');
+  amount(stats,'Yard till · available',cash(d.till-d.held),'mint');
+  amount(stats,'Your paper balance',cash(d.balance));
+  if(d.held)put(stats,'p',cash(d.held)+' held for Opening Day.','remember');
+  if(list(d.built).length)put(details,'p',list(d.built).join('   /   '),'installed');
+  if(!d.count){
+    noteBox('The keys are yours','Ellis left the bent spoon on hook 01. Take your first order to put money in the till.');
+  }else{
+    const log=put(details,'section','','statement');
+    caption(log,'Recent orders',d.count+' filed');
+    for(const r of list(d.slips)){
+      const entry=put(log,'div','','entry');
+      put(entry,'span',String(r.number).padStart(2,'0'),'serial');
+      const desc=put(entry,'div');
+      put(desc,'b',r.name);
+      put(desc,'small',r.crew+' × '+cash(r.pay)+' pay · '+(r.staff?r.staff+' −'+cash(r.wage):r.service==='crew'?'Crew handoff':'Regular service'));
+      const net=put(entry,'div','','net');
+      put(net,'strong','+'+cash(r.net));put(net,'small',cash(r.fee)+' fee');
+    }
+  }
+}
+function yardProjects(s,d){
+  const stats=put(details,'section','','project-stats figures');
+  amount(stats,'Yard till',cash(d.till));
+  amount(stats,'Reserved',cash(d.held));
+  amount(stats,'Available',cash(d.till-d.held),'mint');
+  if(d.leg!=null){
+    const route=put(details,'section','','supply');
+    caption(route,'Opening Day',d.leg+' of 2 complete');
+    put(route,'h2',d.project);
+    const steps=put(route,'div','','supply-steps');
+    put(steps,'div',d.leg?'✓ Sign & keys':'1   Sign & keys',d.leg?'done':'current');
+    put(steps,'div','2   Check entrance',d.leg?'current':'');
+    put(route,'p',d.detail,'strong');
+    const waiting=d.leg===1&&!permitted(s,'yGate1');
+    noteBox(waiting?'Waiting for another owner':d.leg?'Choose the safe entrance':'Collect the supplies',
+      waiting?'Your delivery is saved. A different owner checks the entrance.':cash(d.cost)+' stays on hold until the entrance is confirmed. Cancel to release it.');
+    return;
+  }
+  if(d.project){
+    const info=put(details,'section','','proposal');
+    caption(info,'Proposed improvement',cash(d.cost));
+    put(info,'h2',d.project);put(info,'p',d.detail);
+    line(info,'Available if approved',cash(d.till-d.cost),'total');
+    ownershipRows(d,true);
+    const voters=list(d.members).filter(m=>!m.voted).map(m=>m.name).join(' & ');
+    noteBox(permitted(s,'yVote')?'Your vote is needed':'Waiting for '+voters,'Another proposal clears all votes.');
+  }else{
+    const box=put(details,'section','','project-list');
+    caption(box,'Southside improvements','One vote per owner');
+    for(const item of list(d.catalog)){
+      const short=item.cost-(d.till-d.held);
+      line(box,item.name,item.built?'✓ Open':short>0?cash(short)+' short':cash(item.cost),item.built?'sun-filed':'');
+    }
+    noteBox('Planning ahead','Select an affordable project to review its benefits and vote. Only the company till pays.');
+  }
+}
+function ownerJob(s,d){
+  const report=put(details,'section','','report');
+  caption(report,d.client,'Order '+String(d.job).padStart(2,'0'));
+  put(report,'h2',d.call);
+  put(report,'p',d.request,'strong');
+  const check=permitted(s,'yMatch1')||permitted(s,'yProof');
+  const pair=d.friend?d.lead+' + '+d.friend:d.lead;
+  const inviting=s.actions.some(a=>a.id.startsWith('yHelp_'));
+  if(inviting){
+    const pay=put(report,'div','','account-pair');
+    amount(pay,'Each in a pair',cash(d.pay/2),'mint');amount(pay,'Solo pay',cash(d.pay));
+  }else line(report,pair,cash(d.pay/(d.friend?2:1))+(d.friend?' each':' solo'),'total');
+  if(d.visitor)put(report,'p','One job only. Your guest pass expires at filing.','remember');
+  else if(!d.method)put(report,'p','Yard fee $400 · Extra service +$200 · Helper wage $125.');
+  if(d.method){
+    const kind=d.method==='hire'?d.staff:d.method==='regular'?'Regular service':'Crew service';
+    noteBox(d.checked?'✓ Handoff verified':kind,d.method==='hire'?d.proof:d.method==='regular'?d.regular:'Check the customer’s details against the file.');
+  }
+  const invite=permitted(s,'yJoin');
+  const prompt=invite?'Your invitation':permitted(s,'yPost')?'Ready to file':check?'Your handoff check':permitted(s,'yCrew')?'Choose a service':'Waiting on your crew';
+  const text=invite?'Join '+d.lead+' for one job.':d.friend&&!d.joined?'Waiting for '+d.friend+' to accept.':d.checked?'Only '+d.lead+' can file the verified order.':
+    d.method?(check?'Read the report and confirm the match.':'Waiting for '+(d.friend||d.lead)+' to check the handoff.'):
+    permitted(s,'yCrew')?(d.friend?d.friend+' will verify your choice.':'Invite a partner first, or choose a service to work solo.'):d.lead+' is choosing a service.';
+  noteBox(prompt,text);
+}
+function yardPanel(s){
+  const d=s.yard;
+  $('ticket').hidden=true;
+  $('feeMode').textContent='Paper only';
+  $('refresh').textContent='Refresh';
+  const card=put(details,'div','','yard-sign');
+  card.append($('yardKeys').content.cloneNode(true));
+  const label=d.visitor?'Guest pass':d.deed?'Deed  /  S–'+d.deed:d.name?'Offer  /  V'+d.terms:'Vega family';
+  put(card,'div',label,'kicker');
+  put(card,'h1',d.name||'Southside');
+  const place={directory:'Family offers',offer:'Purchase agreement',deed:'Signed deed',desk:'Owner’s desk',projects:'Projects & branches',job:'Service desk',wait:'Office'};
+  put(card,'div',(d.name?(d.trial?'Practice':'Chapter')+'  /  ':'')+place[d.step],'sun-sub');
+  if(d.step==='directory'){
+    const el=block('The family offer  /  '+cash(d.price));
+    put(el,'p','“Ellis has the paint ready. Whose name goes on the sign?”','strong');
+    if(d.guest){
+      line(el,'Guest slip S–'+d.guest.deed+' / '+d.guest.number,cash(d.guest.pay));
+      put(el,'p',d.guest.name+' · Personal share only');
+    }
+    if(s.actions.some(a=>a.id.startsWith('yVisit')||a.id.startsWith('yOpen'))){
+      noteBox('Your envelopes','Open a saved offer, pick up a guest call or return to work.');
+    }else{
+      noteBox('First time here?','Complete Sundays Off in practice at any rank. For the chapter, finish Mari’s Sunday and earn The Last Key as an Elite member.');
+    }
+    put(details,'p','One to four owners. Practice and chapter books are separate. Your Online wallet stays unchanged.','fine-print');
+  }else if(d.step==='offer'||d.step==='deed')sale(s,d);
+  else if(d.step==='desk')ownerDesk(s,d);
+  else if(d.step==='projects')yardProjects(s,d);
+  else if(d.step==='job')ownerJob(s,d);
+  else noteBox('Southside',s.objective,'caution');
+}
+function sundayPanel(s){
+  const d=s.sunday, step=d.step, members=list(d.crew), entries=list(d.entries);
+  const taking=['offer','task','review'].includes(step);
+  $('ticket').hidden=true;
+  $('feeMode').textContent='Paper only';
+  $('refresh').textContent='Refresh';
+  const card=put(details,'div','','sunday-mast');
+  card.append($('sundayPhone').content.cloneNode(true));
+  put(card,'div',d.trial==null?'Southside  /  Counter':d.trial?'Practice  /  Any rank':'Mari’s chapter','kicker');
+  put(card,'h1','Sundays Off');
+  put(card,'div',taking?'Call 0'+(d.count+1)+'  /  03':'Southside  /  '+(d.closed?'Closed book':step==='project'?'Trial project':'Sunday counter'),'sun-sub');
+  if(step==='lobby'){
+    const intro=block('A note from Mari');
+    put(intro,'p','“Three calls, two seats and a fresh pot of coffee. Can you cover my Sunday?”','strong');
+    put(intro,'p','The driving is done. Handle each favor, sign the call and trade seats. Reinvite the same partner to pick up where you left off.');
+    put(intro,'p','Practice and chapter books are separate. Neither changes your wallet, rank or ownership.','remember');
+  }
+  if(members.length){
+    const seats=put(details,'div','','crew sun-crew'+(!taking&&step!=='invite'?' compact-seats':''));
+    for(const m of members){
+      const seat=put(seats,'div');
+      if(m.role)put(seat,'em',m.role+(m.me?'  /  You':''));
+      put(seat,'strong',m.name+(!m.role&&m.me?' · You':''));
+      if(step==='review'||(d.project && step!=='compare'))put(seat,'em',m.signed?'✓ Signed':'Awaiting signature',m.signed?'ready':'');
+    }
+  }
+  if(taking||step==='invite'){
+    const call=block(d.result+'  /  '+cash(d.share)+' each');
+    put(call,'div',d.client,'strong');
+    put(call,'p','“'+d.request+'”');
+    if(step==='offer'){
+      if(d.count===1 && entries[0]?.choice==='crew')put(call,'p','A bag of warm rolls for '+members.map(m=>m.name).join(' & ')+'. “Thanks for the key!”','remember');
+      const help=block(d.job+'  /  '+d.staff);
+      put(help,'p',d.promise);
+      line(help,'Yard fee '+cash(600)+' less '+cash(125)+' wage','+'+cash(475));
+      put(help,'p',d.fallback+'  •  +$400');
+      put(help,'p','Handle it together for +$600. Your personal pay stays the same.');
+    }
+    if(d.method){
+      line(call,d.service+(d.wage?'  ·  $600 less $125 wage':''),'+'+cash(d.net)+' yard');
+    }
+    if(d.note && step!=='offer')put(call,'p',d.note,'sun-note');
+    if(d.question && !d.note)put(call,'p','Waiting for the desk note? Ask your partner to radio it.','remember');
+    if(step==='review')line(call,'Till after filing',cash(d.till+d.net),'total');
+    else line(call,'Filed so far  ·  '+cash(d.each)+' each',cash(d.till)+' yard');
+  }else if(step==='compare'){
+    const old=entries[d.compare-1];
+    const opt=block('What if?  /  '+old.client);
+    put(opt,'p','Desk · '+old.desk+'   /   Driver · '+old.driver);
+    put(opt,'p',old.service+' · '+cash(old.each)+' each · '+cash(old.gross)+' yard less '+cash(old.wage)+' wage');
+    line(opt,'Service  /  Net','Closing till');
+    for(const o of list(d.options))line(opt,(o.current?'✓ ':'')+o.name+'  ·  +'+cash(o.net),cash(o.till),o.current?'sun-filed':'');
+    put(opt,'p','Your pay stays at '+cash(d.each)+' each. This comparison is read-only.');
+  }else if(entries.length){
+    const log=block('');
+    caption(log,'Call book  /  '+d.count+' of 3',s.actions.some(a=>a.id.startsWith('sunCompare'))?'Select to compare':'');
+    for(const [i,e] of entries.entries()){
+      const compare=s.actions.find(a=>a.id==='sunCompare'+(i+1));
+      if(!compare){line(log,e.client+' · '+e.service,'+'+cash(e.net));continue;}
+      const row=pressButton(log,compare,s,'compare-entry','');
+      row.setAttribute('aria-label',compare.label+' · '+cash(e.net)+' net');
+      put(row,'span',e.client+' · '+e.service);put(row,'b','+'+cash(e.net)+'  ›');
+    }
+    line(log,'Player pay  ·  '+cash(d.pay)+' crew',cash(d.each)+' each','total');
+    line(log,'Net yard fees  ·  '+cash(d.wages)+' wages paid',cash(d.till+(d.closed?d.cost:0)));
+    if(d.projectName){
+      const project=block(d.closed?'Filed project':'Proposed project');
+      line(project,d.projectName,d.cost?'−'+cash(d.cost):'No cost');
+      line(project,d.closed?'Closing till':'Till if everyone signs',cash(d.closed?d.till:d.till-d.cost),'total');
+      put(project,'p',d.preview||d.detail);
+    }else if(step==='project')put(log,'p','Preview a project below. The till changes only after everyone signs.');
+  }
+  const mine=members.find(m=>m.me);
+  const voting=step==='project'&&d.project;
+  const message=voting?(mine?.signed?'Waiting for '+members.filter(m=>!m.signed).map(m=>m.name).join(' & ')+'. Changes clear all signatures.':'Review and sign. Changes clear all signatures.'):s.objective;
+  put(details,'div',message,step==='reviewStorage'?'warning':'dispatch');
+}
+function callSheet(s){
+  const n=s.order||1,paid=n===3,walk=s.walk;
+  const file=put(details,'section','','brief');
+  const summaries=[
+    'Two identical cars. Compare the last two digits before you take the keys.',
+    'Return a child’s lunch box and record the old damage before pickup.',
+    'Match the plate and payment date. Ask Mari to withdraw the order.',
+    'Relay the sighting, predict the next stop and inspect the parked car.',
+    'Match a booking at the hotel. Check the scrape and reserve your exit.',
+    'Verify the night address, radio the release code and guide the driver home.'
+  ];
+  const times=['5–10 min','8–12 min','5–8 min','8–12 min','Hotel desk','10–15 min'];
+  caption(file,'Dispatch brief',times[n-1]);
+  put(file,'p',summaries[n-1],'strong');
+  if(walk){
+    put(file,'p','On foot only. No car, fees, slip or rep.','remember');
+  }else{
+    const pay=put(file,'div','','account-pair');
+    amount(pay,'Each in a pair',paid?'$300':'$625 – $700','mint');
+    amount(pay,'Crew fee',paid?'$600':'$1,250');
+    put(file,'p',paid?'Two stops on foot. No vehicle or rush bonus.':'Park within five minutes for a $150 crew bonus. One driver only.');
+  }
+  if(s.badge)standing(s);
+  if(s.award&&!walk&&!s.locked)put(details,'p','+'+s.award+' rep on completion','award');
+  if(s.last)put(details,'p',s.last,'remember');
+  if(s.receipt)put(details,'p','Last slip #'+s.receipt.id+' · '+slipTitle(s.receipt)+' · Crew locker','fine-print');
+  const partner=s.actions.some(a=>a.id.startsWith('pair_'));
+  const title=s.locked?'Host rank required':!s.admin?'Waiting for an invitation':partner?'Choose your crew':'Solo available';
+  const next=s.locked||!s.admin||walk?s.objective:partner?'Start on foot.':'Start on foot or refresh when a friend joins.';
+  noteBox(title,next);
+}
+const metresText=n=>n==null?'':n>=1000?(n/1000).toFixed(1)+' km':n+' m';
+const slipTitle=r=>r.transfer?'Transfer · '+r.transfer:orderTitle(r.order);
+function roadCard(parent,s){
+  const d=s.transfer;
+  const heading={invite:'Invite',survey:'Pickup',boarding:'Collect',returning:'Deliver',returned:'Handoff',review:'Stop · Review',clearing:'Cancelled',filing:'Filing'};
+  const step=heading[s.phase]||'Transfer';
+  const h=put(parent,'div','','hudhead');
+  put(h,'span','Suncoast  /  '+step);
+  put(h,'b',s.role==='spotter'?'Escort':'Driver');
+  const target=put(parent,'div','','road-target');
+  const pickup=['survey','boarding','invite'].includes(s.phase);
+  put(target,'strong',pickup?'Dominator'+(s.object?' #'+s.object:''):d.name);
+  if(s.distance!=null)put(target,'b',metresText(s.distance));
+  put(parent,'p',s.objective,'road-cue');
+  if(s.duration){ // Only show progress while all required checks pass.
+    const bar=put(parent,'progress');bar.max=s.duration;bar.value=s.hold||0;
+    put(parent,'p',(s.phase==='returned'?'Handoff':'Parking')+' · '+Math.max(0,s.duration-(s.hold||0))+'s');
+  }
+  if(parent===hud&&s.phase==='survey'&&s.lead)put(parent,'p','/recovery  ·  Place Dominator','remember');
+  if(parent===hud&&s.phase==='invite'&&!s.lead)put(parent,'p','/recovery  ·  Join as escort','remember');
+  if(s.elapsed!=null){
+    put(parent,'p',(s.phase==='returned'?'Parked at '+time(s.elapsed):s.elapsed<=300?'Rush bonus · '+time(300-s.elapsed)+' left':'Base fee · No time limit')+'  ·  #'+s.object,'road-time');
+  }
+}
+function transferSheet(s){
+  const d=s.transfer,home=s.phase==='board';
+  $('order').textContent='Vehicle transfer';
+  $('tier').textContent='1–2 crew';
+  $('title').textContent=d.name;
+  $('vehicle').textContent='Dominator  ·  '+metresText(d.metres)+' direct';
+  if(!home)crew(s);
+  if(home||s.phase==='invite'){
+    const brief=put(details,'section','','brief');
+    caption(brief,'Door to door','Automatic handoff');
+    put(brief,'p','Drive to the pin, park for 4 seconds and get out.','strong');
+    put(brief,'p','One driver in the Dominator. The escort follows in a separate car and meets you at the drop.');
+    const pay=put(brief,'div','','account-pair');
+    amount(pay,'Each in a pair','$625 – $700','mint');
+    amount(pay,'Solo','$1,250 – $1,400');
+    put(brief,'p','Park within 5 minutes for the rush bonus. +'+s.award+' Suncoast rep.');
+    const note=block(home?'Start in an empty space':'Crew invitation');
+    put(note,'p',s.objective,'strong');
+    if(home)put(note,'p','Both start on foot. Park the escort’s car clear of the pickup.');
+  }else roadCard(block(),s);
+}
 function renderDetails(s){
   details.replaceChildren();
+  if(s.yard){yardPanel(s);return;}
+  if(s.sunday){sundayPanel(s);return;}
   const phase=s.phase;
   $('ticket').classList.toggle('compact',phase!=='board' && phase!=='invite');
-  if(phase==='complete' && s.receipt)slip(s.receipt);
-  if(phase==='board' || phase==='invite'){
+  const second=s.order===2,third=s.order===3,fourth=s.order===4,fifth=s.order===5,sixth=s.order===6;
+  $('feeMode').textContent=(sixth||fifth)&&s.walk&&phase!=='complete'&&s.page!=='locker'?'WALK-THROUGH':'SIMULATED FEES';
+  $('tier').textContent=(sixth?'Elite':fifth?'Professional':fourth?'Specialist':third?'Contractor':'Rookie')+'  /  1–2 crew';
+  $('vehicle').textContent=sixth?'Night desk · Tempesta':fifth?'Valet · Paragon':fourth?'Radio watch · Two stops':third?'Customer dispute · On foot':'Vapid Dominator';
+  const inLocker=s.page==='locker';
+  $('refresh').textContent=inLocker?'Back to dispatch':'Refresh';
+  $('ticket').hidden=inLocker;
+  if(inLocker){locker(s);return;}
+  $('order').textContent='Order 00'+(s.order||1);
+  $('title').textContent=orderTitle(s.order);
+  if(s.transfer){transferSheet(s);return;}
+  if(phase==='complete'&&s.receipt?.transfer){
+    $('title').textContent=s.receipt.transfer;$('order').textContent='Vehicle delivered';
+    standing(s);slip(s.receipt);return;
+  }
+  if(onDesk(s)){callSheet(s);return;}
+  if(phase==='board'||phase==='complete')standing(s);
+  if(phase==='complete' && s.receipt){
+    slip(s.receipt);
+    if(s.receipt.favor)keepsake(s);
+    if(s.receipt.order===6 && s.firstKey===s.receipt.id)keyHook(details,s);
+    if(s.receipt.order===5 && s.firstValet===s.receipt.id)valetTag(details,s);
+    if(s.receipt.order===4&&s.firstTrail===s.receipt.id)patch(details,s);
+  }
+  if(sixth && (phase==='board'||phase==='invite')){
+    const b=block('Dani’s last shift  /  10–15 min');
+    put(b,'p','“Two addresses, one signed release. I need someone I can trust on the desk tonight.”','strong');
+    put(b,'p',s.walk?'Walk the sequence together. No car, slip, key, fees or rep.':'One Tempesta · One driver · The spotter opens the route in two stages.');
+    put(b,'p','Full shift · Elite host at 7,500 rep. Guests can join at any rank.','remember');
+  }else if(fifth && (phase==='board'||phase==='invite')){
+    const b=block('White Glove  /  Ellis');
+    put(b,'p','“They booked two cars under one name. Get the right gate and check the scrape before you sign.”','strong');
+    put(b,'p',s.walk?'On-foot walk-through. Practise the booking, route and inspection. No car, slip, fees or rep.':'Staffed gate · Paragon · Ask the spotter to reserve your exit. One driver only.');
+    put(b,'p','Full recovery · Professional host at 3,500 rep. Partners can join at any rank.','remember');
+  }else if(fourth && (phase==='board'||phase==='invite')){
+    const b=block('Night shift  /  Dani');
+    put(b,'p','“Lost them at the lights. I can call out what I see. Can you tell me where they’ll stop?”','strong');
+    put(b,'p','Two parking spaces and a return bay · About 8–12 min');
+    put(b,'p','Timed radio reports. Driver relays the clue, spotter pins a stop. A miss gives a new lead. Only the parked car appears.');
+    if(s.locked)put(b,'p','Specialist · 1,500 rep to host. Join a Specialist at any rank.','remember');
+  }else if(third && (phase==='board'||phase==='invite')){
     const b=block('Dispatch  /  Mari');
-    put(b,'p','“Two sightings, same model. Check the last two digits before you bring me someone else’s problem.”','strong');
-    put(b,'p','Local lot  ·  One shared car  ·  About 5–10 min');
+    put(b,'p','“They say they paid it off last week. Check the dates and the plate before anybody takes their keys.”','strong');
+    put(b,'p','Local lot  ·  2 stops on foot  ·  About 5–8 min');
+    if(s.locked)put(b,'p','Locked · Contractor at 500 rep. You can join a qualified host as a Rookie.','remember');
+  }else if(phase==='board' || phase==='invite'){
+    const b=block('Dispatch  /  Mari');
+    put(b,'p',second?'“A parent’s waiting by the car. Find the right lunch box and check the old damage before you take the keys.”':'“Two sightings, same model. Check the last two digits before you bring me someone else’s problem.”','strong');
+    put(b,'p',second?'Local lot  ·  Family favor  ·  About 8–12 min':'Local lot  ·  Plate check  ·  About 5–10 min');
+    if(second)put(b,'p','Finish both checks on foot. The five minutes start when you sign.');
+    if(s.drawing)put(b,'p','Mari kept the drawing from slip #'+s.drawing+' in your locker.','remember');
   }
   crew(s);
   if(['board','invite','survey'].includes(phase)){
     const b=block('Terms'+(s.revision?'  /  v'+s.revision:''));
-    line(b,'Crew fee', '$1,250');line(b,'Park by 5:00 after pickup','+$150');
     const solo=list(s.members).length===1;
+    if((sixth||fifth)&&s.walk){
+      put(b,'p','Practice only · Both stay on foot. No records change.');
+    }else if(third){
+      line(b,'Verified callout','$600');
+      line(b,solo?'Solo':'Each in a pair',solo?'$600':'$300','total');
+      put(b,'p','Simulated fee. No rush. Cancel for free. No car spawns.');
+      if(phase==='survey')put(b,'p','Red report '+(s.target?'✓':'—')+'  /  Blue window '+(s.bay?'✓':'—')+'  ·  15–80 m apart');
+    }else{
+    line(b,'Crew fee', '$1,250');line(b,'Park by 5:00 after pickup','+$150');
     line(b,solo?'Your simulated share':'Each in a pair',solo?'$1,250 – $1,400':'$625 – $700','total');
     put(b,'p','Equal split. Free cancellation. No damage scoring or real payments.');
     if(phase==='survey'){
-      put(b,'p','Pickup '+(s.target?'✓':'—')+'   /   Bay '+(s.bay?'✓':'—')+'   /   Wide turn '+(s.turn?'✓':'optional'));
+      if(sixth){
+        put(b,'p','Only the driver enters the Tempesta. The spotter stays at the blue desk.');
+      }else if(fifth){
+        put(b,'p','Place the Paragon only when the pickup is clear. The driver signs after inspecting the empty car.');
+      }else if(fourth){
+        put(b,'p','Stop A '+(s.target?'✓':'—')+'  /  Blue bay '+(s.bay?'✓':'—')+'  /  Stop B '+(s.alternate?'✓':'—'));
+        put(b,'p','Each stop 15–80 m from blue. Allow 20–90 m between stops. Keep both parking spaces clear.','remember');
+      }else put(b,'p','Pickup '+(s.target?'✓':'—')+'   /   Bay '+(s.bay?'✓':'—')+'   /   Wide turn '+(s.turn?'✓':'optional'));
       put(b,'p','Use a clear lot. Keep 8 m around red open. One person in the car. Stop if it duplicates or someone disconnects.');
     }
+    }
+    if(sixth && phase==='survey'){
+      put(b,'p','Red pickup '+(s.target?'✓':'—')+'  /  Blue desk '+(s.bay?'✓':'—')+'  /  Signal post '+(s.turn?'✓':'—'));
+      put(b,'p','Red and blue 15–80 m apart. Stand 12–150 m from each for the signal. Add at least 15 m to the route.','remember');
+    }
+    if(sixth && !s.walk && s.award===0)put(b,'p','Elite commendation · Locker key and jacket on your first return.','remember');
+    if(fifth && phase==='survey'){
+      put(b,'p','Pickup '+(s.target?'✓':'—')+'  /  Blue desk '+(s.bay?'✓':'—')+'  /  Service arch '+(s.turn?'✓':'—'));
+      put(b,'p','Red and blue 15–80 m apart. Mark the arch 12–150 m from both, adding at least 15 m to the direct trip.','remember');
+    }
+    if(s.award && !s.walk && !s.locked)put(b,'p','Your Suncoast rep on completion  +'+s.award,'remember');
   }
-  if(phase==='search'||phase==='identified'){
+  if(['evidence','verify','standdown'].includes(phase))witness(s);
+  if(s.night)nightCard(s);
+  if(s.valet)appointment(details,s);
+  if(s.runSheet)radioCard(details,s);
+  if(phase==='favor')checklist(s);
+  if(second && (phase==='search'||phase==='identified')){
+    const b=block('Family pickup  /  Assigned #'+s.object);
+    line(b,'Case file','• 46');
+    put(b,'p',phase==='identified'?'Box returned. Left door dent on file. Sign beside the empty car when you’re ready.':'Use the file number. The rendered plate may differ. Keep the car empty.','strong');
+  }
+  if(s.order===1 && (phase==='search'||phase==='identified')){
     const b=block('Case file  /  Assigned #'+s.object);
     const pair=put(b,'div','','line');
     put(pair,'span','Order ends in');put(pair,'strong','• 27','plate');
-    put(b,'p',s.cleared?'A  /  Painted plane · 72 · Cleared':'A  /  Painted plane · Check the sighting report');
+    if(s.cleared)put(b,'p','A  /  Painted plane · 72 · Cleared');
+    else if(phase==='search')put(b,'p','A  /  Painted plane · Check the sighting report');
     put(b,'p',phase==='identified'?'B  /  Rear lot · 27 · Confirmed':'B  /  Rear lot · Read the slip beside the car');
     put(b,'p','Use these file digits. The physical paint and plate may differ.');
     if(s.hint)put(b,'p','Mari’s tip · The plane report has the digits reversed.');
@@ -107,30 +709,134 @@ function renderDetails(s){
   }
   if(s.clear!=null)line(block('Empty & still'),s.together?'Crew nearby':'Everyone on foot within 20 m',s.clear+' / 3 s');
   const call=put(details,'section','',phase==='review'?'warning':'dispatch');
-  put(call,'div',captions[phase]||'Dispatch','kicker');
+  put(call,'div',sixth && phase==='search'?'Assigned vehicle':fifth && phase==='search'?'Inspect the panel':phase==='complete' && third?'Stand-down filed':captions[phase]||'Dispatch','kicker');
   put(call,'div',s.objective,'strong');
   if(s.last && s.last!==s.objective)put(call,'p',s.last);
-  if(phase==='board' && s.receipt)slip(s.receipt);
+  if(phase==='board' && s.receipt)put(call,'p','Last slip #'+s.receipt.id+' · '+slipTitle(s.receipt)+' · See crew locker');
 }
-function buttons(s){
-  const items=[...list(s.actions)];
-  if(s.target||s.bay||s.parked) items.splice(items.findIndex(a=>a.id==='cancel')<0?items.length:items.length-1,0,{id:'gps',label:'Replace my GPS pin'});
-  const newKey=JSON.stringify([s.stamp,items]);
-  if(menuKey===newKey)return;
-  const first=menuKey==='';menuKey=newKey;
-  controls.replaceChildren();
-  for(const a of items){
-    const btn=put(controls,'button',a.label,a.id==='solo'?'solo':a.style);
-    btn.type='button';
-    btn.onclick=()=>{
-      if(a.id==='cancel' && btn.textContent===a.label){
-        btn.textContent='Confirm cancellation';clearTimeout(cancelTimer);
-        cancelTimer=setTimeout(()=>btn.textContent=a.label,3200);return;
-      }
-      submit(a.id,s.stamp);
-    };
+const routes=$('routes'),cases=$('cases'),backlinks=$('backlinks');
+const actionAreas=[routes,cases,controls,backlinks];
+const choices={other:1,second:2,third:3,fourth:4,fifth:5,sixth:6};
+const retries={switch:'Change call & clear approvals',propose2:'Change call & clear approvals',propose3:'Change call & clear approvals',
+  propose4:'Change call & clear approvals',reroute:'Confirm new sighting',cancel:'Confirm cancellation',
+  yCancel:'Cancel job without pay?',yStopPlan:'Confirm project cancellation',sunPause:'Leave and discard unsigned work?'};
+const onDesk=s=>s?.phase==='board'&&!s.page&&!s.yard&&!s.sunday&&permitted(s,'yard');
+const areaButtons=()=>[routes,cases,details,controls,backlinks].flatMap(area=>area.hidden||(!cases.hidden&&(area===controls||area===details))?[]:Array.from(area.querySelectorAll('button')));
+function switchPage(s){
+  const v=s.yard||s.sunday;
+  return [s.phase,s.page,s.order,s.transfer?.name,s.number,v?.step,v?.book,v?.job,v?.method,v?.client,v?.leg,
+    permitted(s,'yName'),permitted(s,'yVoid'),v?.project,v?.compare].join('|');
+}
+function pressButton(area,a,s,style,label){
+  const displayed=label??(s.yard||s.sunday?a.label.replace(/\$(\d{4,})(?![\d,])/g,(_,n)=>cash(n)):a.label);
+  const btn=put(area,'button',displayed,style||a.style);
+  btn.actionKey=a.id;btn.type='button';
+  let timer,armed=false;
+  btn.onclick=()=>{
+    if(!shown||s.stamp!==state?.stamp||waiting)return;
+    const confirm=s.sunday?.step==='invite'?null:retries[a.id];
+    if(confirm&&!armed){
+      armed=true;btn.textContent=confirm;btn.classList.toggle('armed',true);
+      timer=setTimeout(()=>{btn.textContent=displayed;btn.classList.toggle('armed',false);armed=false;},3800);
+      return;
+    }
+    clearTimeout(timer);armed=false;btn.classList.toggle('armed',false);btn.textContent=displayed;
+    submit(a.id,s.stamp);
+  };
+  return btn;
+}
+function dispatchMenu(s,items){
+  const byId=id=>items.find(a=>a.id===id);
+  if(s.transfer){
+    if(byId('story'))pressButton(routes,byId('story'),s,'shortcut','← Story calls');
+    pressButton(routes,byId('locker'),s,'shortcut','Locker');
+    return items.filter(a=>a.id==='solo'||a.id.startsWith('pair_'));
   }
-  if(!first && shown && !controls.contains(document.activeElement))$('scroll').scrollTop=0;
+  if(byId('drive'))pressButton(routes,byId('drive'),s,'road-start','Drive a transfer  →');
+  const orders=items.filter(a=>choices[a.id]);
+  if(orders.length){
+    const picker=put(routes,'button','Calls ▾','picker');
+    picker.type='button';picker.actionKey='picker';
+    picker.setAttribute('aria-controls','cases');picker.setAttribute('aria-expanded','false');
+    picker.onclick=()=>{
+      cases.hidden=!cases.hidden;
+      board.classList.toggle('choosing',!cases.hidden);
+      picker.textContent=cases.hidden?'Calls ▾':'Calls ▴';
+      picker.setAttribute('aria-expanded',String(!cases.hidden));
+      $('scroll').scrollTop=0;
+    };
+    const number=a=>a.id==='other'&&s.order===1?2:choices[a.id];
+    for(const a of orders.sort((a,b)=>number(a)-number(b))){
+      const n=number(a),caption=a.label.split(' · ')[1];
+      const mode=caption&&caption!==orderTitle(n)?'  ·  '+caption:'';
+      pressButton(cases,a,s,'case-choice','00'+n+'   '+orderTitle(n)+mode);
+    }
+  }
+  for(const [id,label] of [['sunday','Sundays Off'],['yard','Southside'],['locker','Locker']]){
+    if(byId(id))pressButton(routes,byId(id),s,'shortcut',label);
+  }
+  return items.filter(a=>!choices[a.id]&&!['drive','sunday','yard','locker'].includes(a.id));
+}
+function addGroup(title,items,s,kind=''){
+  if(!items.length)return;
+  const area=put(controls,'div','','action-group '+kind+(items.length%2?' odd':''));
+  if(title)put(area,'div',title,'group-title');
+  for(const a of items)pressButton(area,a,s,kind==='danger-zone'?'quiet-danger':kind==='utilities'?'quiet':a.style);
+}
+function officeButtons(s,items){
+  const rows=[...items];
+  function take(fn){const sel=rows.filter(fn);for(const a of sel)rows.splice(rows.indexOf(a),1);return sel;}
+  const exit=take(a=>['yExit','yList','sunExit','sunLobby','sunReturn','yHome'].includes(a.id));
+  const leaving=take(a=>['yCancel','yStopPlan','yDecline','yVoid','sunPause'].includes(a.id));
+  const aux=take(a=>['yRoster','yRetract','sunSwap','sunBack','sunMode'].includes(a.id));
+  const payOrder=['yLess','yMore','yZero','yHalf','yRest'];
+  const edits=take(a=>payOrder.includes(a.id)).sort((a,b)=>payOrder.indexOf(a.id)-payOrder.indexOf(b.id));
+  const invites=take(a=>a.id.startsWith('yHelp_'));
+  // Each clickable receipt row performs its own server-authorized comparison.
+  take(a=>a.id.startsWith('sunCompare')&&list(s.sunday?.entries)[Number(a.id.slice(10))-1]);
+  const main=take(a=>a.style==='primary');
+  addGroup('',edits,s,'pledge-actions');
+  addGroup('',invites,s,'invitations');
+  addGroup(s.yard?.step==='desk'?'Take an order':invites.length?'Or work solo':'',main,s,'headline');
+  addGroup('',rows,s,'options');
+  addGroup('',aux,s,'utilities');
+  addGroup('',leaving,s,'danger-zone');
+  for(const a of exit)pressButton(backlinks,a,s,'link',a.id==='yExit'||a.id==='sunExit'?'← Dispatch':a.label);
+  backlinks.hidden=!exit.length;
+}
+let lastPage='',resumeSelection;
+function buttons(s,prior){
+  let items=[...list(s.actions)];
+  if(onDesk(s))controls.classList.toggle('pair-actions',items.filter(a=>a.id.startsWith('pair_')).length===1&&permitted(s,'solo'));
+  if(s.phase==='board'&&!s.page)items.sort((a,b)=>Number(b.style==='primary')-Number(a.style==='primary'));
+  if(s.phase==='survey'&&s.order>=4)items.sort((a,b)=>Number(b.style==='primary')-Number(a.style==='primary'));
+  const cancelIndex=items.findIndex(a=>a.id==='cancel');
+  if((!s.transfer||s.bay)&&(s.target||s.bay||s.parked||s.turn)&&!['radio','relay','predict'].includes(s.phase))items.splice(cancelIndex<0?items.length:cancelIndex,0,{id:'gps',label:'Replace my GPS pin'});
+  const page=switchPage(s);
+  const newKey=JSON.stringify([s.stamp,page,items]);
+  if(menuKey===newKey){
+    if(prior.focused&&prior.focused!==document.activeElement?.actionKey)
+      areaButtons().find(b=>b.actionKey===prior.focused)?.focus({preventScroll:true});
+    $('scroll').scrollTop=prior.top;
+    return;
+  }
+  // A save briefly replaces the whole sheet. Restore only controls that still
+  // belong to the same screen, and never carry a confirmation across stamps.
+  const transient=s.yard?.step==='wait'||s.sunday?.step==='saving';
+  if(transient&&!resumeSelection&&menuKey)resumeSelection=prior;
+  if(!transient&&resumeSelection){prior=resumeSelection;resumeSelection=null;}
+  const same=menuKey!==''&&page===prior.page,keepOpen=same&&!cases.hidden;
+  const {focused,top}=prior;
+  menuKey=newKey;lastPage=page;
+  for(const area of actionAreas)area.replaceChildren();
+  routes.hidden=!onDesk(s);cases.hidden=backlinks.hidden=true;board.classList.toggle('choosing',false);
+  if(onDesk(s))items=dispatchMenu(s,items);
+  if(s.sunday||s.yard)officeButtons(s,items);
+  else for(const a of items)pressButton(controls,a,s,a.id==='solo'?'solo':a.style);
+  if(keepOpen&&onDesk(s))routes.querySelector('button.picker')?.click();
+  const next=same&&focused&&areaButtons().find(b=>b.actionKey===focused);
+  if(next)next.focus({preventScroll:true});
+  $('scroll').scrollTop=same?top:0;
 }
 function render(){
   board.hidden=!shown;
@@ -139,36 +845,67 @@ function render(){
   const s=state;
   if(!hud.hidden){
     hud.replaceChildren();
+    hud.classList.toggle('road-trip',!!s.transfer);
+    if(s.transfer){roadCard(hud,s);return;}
     const h=put(hud,'div','', 'hudhead');
-    put(h,'span','Suncoast  /  001');put(h,'b',s.role||'Crew');
+    put(h,'span','Suncoast  /  00'+(s.order||1));put(h,'b',s.role||'Crew');
     put(hud,'div',s.objective,'strong');
+    if(s.walk)put(hud,'p','Walk-through · On foot only','remember');
+    if(s.night)put(hud,'p',s.night.line,'nightClue');
+    if(s.valet)put(hud,'p',s.valet.hotel+' · '+s.valet.time+' · '+(s.valet.note||s.valet.gate||s.valet.guest));
+    if(s.runSheet)radioCard(hud,s,true);
+    if(s.phase==='evidence')put(hud,'p',s.registration+'  ·  Issued '+s.issued+'  ·  '+(s.plateBy?'✓ Red':'Red')+' / '+(s.paymentBy?'✓ Blue':'Blue'));
+    if(s.phase==='favor')put(hud,'p',(s.box?'✓ Box returned':'Box · '+s.sticker)+'  /  '+(s.dent?'✓ Damage logged':'Left door dent'));
     if(s.elapsed!=null)put(hud,'p',clockText(s)+(s.route?'  ·  '+s.route:''));
     if(s.hold || s.clear){const bar=put(hud,'progress');bar.max=s.hold?4:3;bar.value=s.hold||s.clear;}
     if(s.last && s.last!==s.objective)put(hud,'p',s.last);
     put(hud,'p','F3  /  Suncoast Recovery');
   }
-  if(shown){renderDetails(s);buttons(s);}
+  if(shown){
+    board.className=s.yard?'office '+s.yard.step:s.sunday?'sunday '+s.sunday.step:onDesk(s)?'home':'field';
+    if(onDesk(s)&&!cases.hidden)board.classList.toggle('choosing',true);
+    const prior={page:lastPage,focused:document.activeElement?.actionKey,top:$('scroll').scrollTop};
+    renderDetails(s);buttons(s,prior);
+  }
 }
 window.addEventListener('message',({data:m})=>{
   if(!m || typeof m!=='object')return;
   try{
-    if(m.type==='close'){shown=false;menuKey='';}
+    if(m.type==='close'){shown=false;menuKey='';resumeSelection=null;$('notice').hidden=true;}
     else if(m.type==='notice'){alertLine(m.line,m.ok);return;}
-    else if(m.type==='open'){shown=true;menuKey='';$('scroll').scrollTop=0;$('notice').hidden=true;state=m.data||state;}
+    else if(m.type==='open'){shown=true;menuKey='';resumeSelection=null;$('scroll').scrollTop=0;$('notice').hidden=true;state=m.data||state;}
     else if(m.type==='state' && m.data)state=m.data;
     else return;
     render();
   }catch{alertLine('Unable to read the board. Close it and use F3 actions.');}
 });
-function step(d){
-  const all=Array.from(controls.querySelectorAll('button')).concat($('refresh'),$('exit'));
-  const index=all.indexOf(document.activeElement);
-  all[index<0?0:(index+d+all.length)%all.length].focus();
+function step(key){
+  const all=[...areaButtons(),$('refresh'),$('exit')];
+  const current=document.activeElement;
+  const backward=key==='ArrowUp'||key==='ArrowLeft';
+  if(!all.includes(current))return all[0].focus();
+  // Follow the visible grid, including full-width buttons and sticky navigation.
+  const point=node=>{const r=node.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]};
+  const [x,y]=point(current);
+  let best,score=Infinity;
+  const vertical=key==='ArrowDown'||key==='ArrowUp';
+  for(const btn of all){
+    const [bx,by]=point(btn);
+    const delta=(vertical?by-y:bx-x)*(backward?-1:1);
+    const cross=Math.abs(vertical?bx-x:by-y);
+    if(delta<2||(!vertical&&cross>20))continue;
+    const distance=delta+(vertical ? 0.23 : 2)*cross;
+    if(distance<score){best=btn;score=distance;}
+  }
+  (best||all[(all.indexOf(current)+(backward?-1:1)+all.length)%all.length]).focus();
 }
 window.addEventListener('keydown',e=>{
   if(!shown)return;
-  if(e.key==='Escape'){e.preventDefault();close();}
-  else if(['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.key)){
-    e.preventDefault();step(e.key==='ArrowDown'||e.key==='ArrowRight'?1:-1);
+  if(e.key==='Escape'){
+    e.preventDefault();
+    if(!cases.hidden){const picker=routes.querySelector('button.picker');picker.click();picker.focus();}
+    else close();
+  }else if(['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.key)){
+    e.preventDefault();step(e.key);
   }
 });

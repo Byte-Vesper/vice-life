@@ -1,0 +1,6 @@
+openSite();launch();take();loadBag();arrive()
+local n,pt=unloadBag()
+walk(2,spot(pt,0,0,22));handlers.npc_interact(2,n)
+clean();assert(#payments==2)
+handlers.resource_stopping()
+assert(not next(sites) and not next(options))

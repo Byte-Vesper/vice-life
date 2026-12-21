@@ -1,0 +1,28 @@
+# The Second Sunset · Alpha 17 engineering notes
+
+**Local candidate for FasterMP p11.202, server build 197.** [Run one evening together](SUNSET-TEST.md) · [Operator instructions](../VICE-LIFE.md#the-second-sunset) · [Scorecard](../resources/vice-places/lane.luau) · [Outing](../resources/vice-places/sunset.luau) · [Storage](../resources/vice-places/sunset-store.luau) · [Controls](../resources/vice-places/evening.luau)
+
+## Decisions the players make
+
+One friend picks the table. The other turns a question over. Either can pass. At the lanes, one sees the pins left by each opening line and the other sees which pins each return can reach. Pointing shares just one line for up to 45 seconds. Passing the ball hands over that throw once and keeps the rack. The first player alternates each frame. At the pier, leave with the scenery, keep a private illustration or agree to show a scorecard together. Either player can withdraw the shared display. A rematch needs two votes and reverses the opener.
+
+The [nine sample leaves](../tests/places/sunset-examples.json) are provisional. The server uses the pure three-frame scorer and never reads the test file. Update the sample and expectations together if the lane design changes. There are no physics or timing bonuses. A pin counts once per frame. A friend who misses every spare still reaches the pier.
+
+## Integration and recovery
+
+- City Guide owns the outing. It uses the existing [script interfaces](https://github.com/traidy2222/FasterMP/blob/p11.202/docs/modding/reference.md) for the phone, private events, on-foot checks, clock, optional directions and venue host. The [F3 page](https://github.com/traidy2222/FasterMP/blob/p11.202/docs/modding/menu-pages.md), phone, text commands and illustrated card use the same personal view. A friend sees the chosen pointer, never a copy of the other hand. Solo players get both hands.
+- A nearby player must accept within 60 seconds. Being delivery partners only moves a name up the list. A delivery in progress prevents play. If the crew lookup fails, the nearby invitation and solo game remain available and the route button stays off. A public stop has to be surveyed by the host. No default coordinates ship. Unmarked venues work where the friends meet on foot.
+- Each choice is checked against the current session, revision, owner, connection and available actions. [Database transactions](https://github.com/traidy2222/FasterMP/blob/p11.202/docs/modding/database.md) save a receipt and the new turn together, including a score on the final ball. Unique request, revision and ball keys guard retries. A duplicate can recover the earlier response. A lost write callback triggers a reload after ten seconds. A failed write or inconsistent rack stops further outing moves pending review. The home and meal code uses separate tables and transactions.
+- A temporary drop holds a seat for 90 seconds. The other player can then continue alone or keep waiting. Rejoining and restarting require an explicit resume. Old invitations, pointers and the menu prompt disappear on restart. There is no field for answers. The action journal retains the menu choice, not a conversation. The private album retains one selected illustration per player. A shared display does not copy a postcard.
+- No new money, home, garage, job, story save or Online writes. Existing paid checkout and reconciliation behavior is unchanged. No new resource or built-in edit. Back up current data and the whole City Guide folder before any future upgrade. For rollback restore the previous code while idle and preserve current data.
+
+## Evidence and limits
+
+| Check | Result |
+| --- | --- |
+| `node check.mjs` with Luau and Node SQLite | Passed 66 Luau suites, the existing four UI suites and database checks. Includes 27 example frames, all 729 paths and the single 30-point solution. Separate views, stale and repeated input, consent, handoff, interruption, restart, voluntary solo, failed writes and score collisions were exercised with fixtures. |
+| `node tests/places/sunset-browser.cjs` with Playwright and Chrome | Passed keyboard, focus, resize, pin visibility, repeated Enter, Esc and withdrawing the display. The illustrated return fits at 1280 × 720. At 360 × 560 long cards scroll vertically. [Sample return](sunset-lane.png) · [Pier at night](sunset-pier.png). These are browser fixtures. |
+| `tests/Verify-Upgrade.ps1` | The ten-file patch over Alpha 16 reproduces all 72 runtime files of the full distribution. Only City Guide changes. |
+| Private local server, synthetic SQLite data, zero players | A first upgrade created five empty outing tables. A separate seeded turn reopened paused after a resource reload and a full process restart with 7 points, ball two and 3, 6, 10 standing. The marked host registered. With Online disabled, eight base locations and the saved outing loaded. Alpha 16 reopened the upgraded database and left its outing rows intact. All six database copies passed SQLite quick checks and matched on the two shop records and Sundial payload, including a held order. |
+
+**Still open.** No game client joined these checks. Confirm actual controller navigation, text input, focus after closing, clue usefulness without voice, a real disconnect, the shared view and private keepsake, wallet neutrality and GPS behavior together. The chair, lane and sign are illustrated decisions. There is no physical bowling simulation, mapped interior, camera capture or clock change. Nell and her target require a surveyed public stop and client confirmation. Two players or solo only. Substitutes, spectators and larger parties remain future work.
