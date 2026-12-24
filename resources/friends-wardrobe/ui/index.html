@@ -15,26 +15,129 @@
 <article class="identity-card"><small>VICE CITY &nbsp; / &nbsp; RESIDENT</small>
 <strong id="resident">New in town</strong><span id="return-mode">Choose a face below or keep your current character.</span>
 <div class="actions" id="person-actions" hidden><button id="wear-person">Wear</button><button id="auto-person">Use on join</button><button id="forget-person">Unpin</button></div></article>
-<div class="creator-step"><b>01 &nbsp; Find your look</b><p>Only you see the mannequin. Try another face or apply one you like.</p>
+<div class="creator-step"><b>01 &nbsp; Find your look</b><p>Choose a group and style. Leave three metres clear in front of you.</p>
 <div class="line"><select id="person-body" aria-label="Character group"><option value="Women">Women</option><option value="Men">Men</option></select><select id="person-style" aria-label="Character style"><option value="casual">Everyday</option><option value="nightlife">Night out</option><option value="formal">Tailored</option><option value="activewear">Sport</option></select></div>
+<button id="open-mirror" class="primary">Open private mirror</button>
 <div class="actions"><button id="try-face">Preview next face</button><button id="dress-person">Choose clothes</button></div></div>
-<div class="creator-step"><b>02 &nbsp; Keep what you’re wearing</b><p>Save a private character for Free Roam. Your account name stays the same.</p>
+<div class="creator-step"><b>02 &nbsp; Save what you’re wearing</b><p>Save a private character for Free Roam. Your account name stays the same.</p>
 <div class="save-row"><input id="nickname" maxlength="32" placeholder="Character name" aria-label="Character name"><button id="nickname-key" hidden>Keyboard</button></div>
 <label class="opt-in"><input type="checkbox" id="on-join"> Wear this look when I join</label>
-<button class="primary" id="keep-person">Keep current character</button>
+<button class="primary" id="keep-person">Save to My ID</button>
 <div id="person-question" class="delete-question" hidden><p id="person-prompt"></p><div class="actions"><button id="abort-person">Go back</button><button id="confirm-person">Confirm</button></div></div></div>
 </section>
 <section id="catalog">
-<div class="filters"><select id="category" aria-label="Character category"></select><input type="search" id="search" placeholder="Search models" aria-label="Search model names" maxlength="80"><button id="search-key" hidden>Keyboard</button></div>
+<div class="filters"><select id="category" aria-label="Character category"></select><input type="search" id="search" placeholder="Name or category" aria-label="Search model names" maxlength="80"><button id="search-key" hidden>Keyboard</button></div>
 <div class="line pager"><small id="count"></small><button id="prev" aria-label="Previous page">‹ Prev</button><button id="next" aria-label="Next page">Next ›</button></div>
 <div class="scroll" id="model-list"><div class="grid" id="models"></div><p id="no-match" class="empty" hidden>No matching presets. Clear the search or change category.</p></div></section>
-<section id="clothing" class="scroll" hidden><p id="body-info">Reading your current character…</p><div class="line" id="rack"><label for="collection">Collection</label><select id="collection"><option value="free">Everyday · Free</option><option value="shop">Boutique · $35–65</option><option value="owned">My closet</option></select></div><p id="my-bag" class="fine"></p><div id="garment-controls"></div><button id="preview-outfit" class="primary">Preview this outfit</button></section>
-<section id="saved" class="scroll" hidden><label for="name">Name your current look</label><div class="save-row"><input id="name" maxlength="32" placeholder="Everyday outfit" autocomplete="off"><button id="name-key" hidden>Keyboard</button><button id="save" class="primary">Save current look</button></div>
+<section id="clothing" class="scroll" hidden>
+  <div id="rack" class="line">
+    <label for="collection">Browse</label>
+    <select id="collection">
+      <option value="shop">All styles</option>
+      <option value="low">Shop by price · Low to high</option>
+      <option value="owned">Mine &amp; free</option>
+      <option value="free" selected>Everyday · Free</option>
+    </select>
+  </div>
+  <p id="body-info">Checking the fit…</p>
+  <p id="my-bag" class="fine"></p>
+  <div id="garment-controls"></div>
+  <div id="fitting-ticket">
+    <div id="rack-tag" hidden role="status" aria-live="polite" aria-atomic="true">
+      <div class="tag-line"><span id="rack-label">Practice estimate</span><strong id="rack-total"></strong></div>
+      <span id="rack-note"></span>
+    </div>
+    <button id="preview-outfit" class="primary" disabled>Try on for free</button>
+  </div>
+</section>
+
+<section id="saved" class="scroll" hidden><label for="name">Name your full look · character and clothing</label><div class="save-row"><input id="name" maxlength="32" placeholder="Everyday outfit" autocomplete="off"><button id="name-key" hidden>Keyboard</button><button id="save" class="primary">Save full look</button></div>
 <div class="line"><small id="saved-count">Your collection</small><button class="quiet" id="refresh">↻ Refresh</button></div>
 <div id="looks" class="grid"></div><p class="empty" id="empty-looks" hidden>Save your current look above to wear it again later.</p>
 <p class="fine">Base-character clothing stays in the game’s save system.</p></section>
 <footer id="fitting"><strong id="preview-status">No mannequin preview</strong><p id="preview-help">Leave three metres clear in front of you.</p><label id="outfit-check" hidden><input id="checked" type="checkbox"> I can see the chosen top, trousers and shoes correctly.</label>
-<section id="checkout" hidden><span id="basket"></span><button id="price">Check shop price</button><div id="quote-box" hidden><p id="total"></p><div class="actions"><button id="pass">Keep browsing</button><button class="primary" id="purchase">Buy</button></div></div></section>
-<div class="actions"><button id="inspect" disabled>Inspect in world</button><button id="cancel">Cancel preview</button><button class="primary" id="apply" disabled>Apply look</button></div></footer>
+<section id="checkout" hidden><span id="basket"></span></section>
+<div class="actions"><button id="inspect" disabled>Inspect in world</button><button id="cancel">Cancel preview</button><button class="primary" id="apply" disabled>Wear now</button></div></footer>
 <div class="foot"><button id="base">Return to original character</button><b>Free preview</b><span>Esc · Close</span></div>
-</main><script src="models.js"></script><script src="garments.js"></script><script src="menu.js"></script><script src="keys.js"></script></body></html>
+</main>
+<div id="sundial-vl" hidden data-page="face">
+  <section role="dialog" aria-modal="true" class="sv-room" aria-label="Sundial mirror">
+    <div class="sv-shade"></div>
+    <div class="sv-mark">
+      <svg width="34" height="28" viewBox="0 0 40 32" fill="none" aria-hidden="true"><g stroke="currentColor" stroke-linecap="round" stroke-width="1.6"><path d="M20 1v4M4 8l4 3M36 8l-4 3M11 3l2 4M29 3l-2 4M1 16h5M39 16h-5M2 23h36M7 27h26M15 31h10"/></g><path d="M8 19a12 12 0 0 1 24 0Z" fill="currentColor"/></svg>
+      <div>Sundial<small>ROOM 8</small></div>
+    </div>
+    <div class="sv-panel">
+      <div class="sv-tabs" role="group" aria-label="Mirror section">
+        <button type="button" data-go="face" aria-pressed="true">Character</button>
+        <button type="button" data-go="dress" aria-pressed="false">Wardrobe</button>
+      </div>
+      <div class="sv-look">
+        <section class="sv-face">
+          <h2 class="sv-cut"></h2>
+          <div class="sv-heads" role="group" aria-label="Choose a face">
+            <button type="button" data-person="0"><span></span></button>
+            <button type="button" data-person="1"><span></span></button>
+            <button type="button" data-person="2"><span></span></button>
+          </div>
+          <div class="sv-tools"><button type="button" class="sv-angle sv-plain"><svg viewBox="0 0 24 20" aria-hidden="true"><path d="M6 6C-2 8-1 15 12 15S26 8 18 6M8 11l4 4-4 4M12 2v5"/></svg><span>Side view</span></button>
+          <button type="button" class="sv-recall sv-plain">More options</button></div>
+        </section>
+        <section class="sv-dress" hidden>
+          <div class="sv-kicker">Free looks <button type="button" class="sv-boutique sv-plain" hidden>Browse boutique ›</button></div>
+          <div class="sv-clothes" role="group" aria-label="Choose an outfit">
+            <button type="button" data-look="0"><i></i><span></span></button>
+            <button type="button" data-look="1"><i></i><span></span></button>
+            <button type="button" data-look="2"><i></i><span></span></button>
+          </div>
+          <button type="button" class="sv-mates" aria-label="Adjust colours and browse saved outfits"></button>
+        </section>
+        <section class="sv-details" hidden>
+  <div class="sv-kicker">Adjust outfit <span>Free</span></div>
+  <label class="sv-field" id="shelf-row" hidden><span>My outfits</span><select id="outfit-rack"></select></label>
+  <label class="sv-field">Top<select id="pick-top"></select></label>
+  <label class="sv-field">Trousers<select id="pick-legs"></select></label>
+  <label class="sv-field">Shoes<select id="pick-feet"></select></label>
+</section>
+        <section class="sv-hanger" hidden>
+          <div class="sv-kicker">Wardrobe <span>$0</span></div>
+          <h2>Save outfit</h2>
+          <label class="sv-field"><span>Outfit name</span><input type="text" maxlength="20" autocomplete="off" placeholder="Weekend"></label>
+          <button class="sv-plain sv-key" hidden>Keyboard</button><p>Only the clothes go in your closet. Your character stays the same.</p>
+        </section>
+        <section class="sv-review" hidden>
+          <div class="sv-kicker">Fitting <span>$0 total</span></div>
+          <h2>Keep this look?</h2>
+          <p class="sv-pick"></p>
+          <p class="sv-reason">Wear now keeps your saved ID as it is.</p><label class="sv-join"><input id="fit-ok" type="checkbox">I can see all three pieces correctly</label>
+        </section>
+        <section class="sv-confirm" hidden>
+          <div class="sv-kicker">Private · $0</div>
+          <h2 class="sv-question">Save to My ID?</h2>
+          <p class="sv-replace"></p><label class="sv-field"><span>ID name</span><input id="id-name" maxlength="20" autocomplete="off"></label><button class="sv-plain sv-key" hidden>Keyboard</button>
+          <label class="sv-join"><input type="checkbox">Wear when I join</label>
+        </section>
+        <section class="sv-finished" hidden>
+          <div class="sv-kicker">Sundial mirror</div>
+          <h2 class="sv-result"></h2>
+          <p class="sv-finaltext"></p>
+        </section>
+      </div>
+      <div class="sv-lower"><div class="sv-feedback" role="status" hidden></div>
+        <div class="sv-tools"><button type="button" class="sv-compare sv-plain" aria-pressed="false">
+          <svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 1v20M8 5H3v12h5m8-12h5v12h-5"/></svg><span>Before</span>
+        </button>
+        <button type="button" class="sv-name sv-plain" hidden><svg viewBox="0 0 24 22" aria-hidden="true"><path d="M9 6a3 3 0 1 1 3 3v2L2 17q-1 2 1 2h18q2 0 1-2l-10-6"/></svg><span>Save outfit</span></button><button type="button" class="sv-shelf sv-plain" hidden>My outfits</button></div>
+        <div class="sv-actions">
+          <button type="button" class="sv-action"><span class="sv-pad" aria-hidden="true">✓</span><span></span></button>
+          <button type="button" class="sv-save" hidden><span aria-hidden="true">＋</span>Save to My ID</button>
+          <button type="button" class="sv-back"><span class="sv-pad" aria-hidden="true">←</span><span></span></button>
+        </div>
+      </div>
+    </div>
+    <div class="sv-before" hidden>Before</div>
+    <button class="sv-exit" type="button" aria-label="Close Sundial"><svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M3 15 15 3"/></svg></button>
+  </section>
+  <div class="sv-say" aria-live="polite" aria-atomic="true"></div>
+</div>
+<script src="models.js"></script><script src="garments.js"></script><script src="menu.js"></script><script src="keys.js"></script></body></html>

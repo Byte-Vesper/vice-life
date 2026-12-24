@@ -1,0 +1,6 @@
+description = "Vice Life · Lunch for six"
+version = "0.2.0-ui"
+server_scripts = ["points.luau", "practice.luau", "server.luau"]
+client_scripts = ["client.luau"]
+ui_page = "ui/index.html"
+files = ["ui/index.html", "ui/style.css", "ui/guide.js"]

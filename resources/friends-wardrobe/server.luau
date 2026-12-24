@@ -36,10 +36,35 @@ local function owns(p,look)
     end
     return true
 end
+-- Store only three free catalogue IDs and a name. Never coerce a full legacy look.
+local function clothingSet(items)
+    if type(items)~="table" or #items~=3 then return nil end
+    local gender=0
+    for i,category in {"Tops","Trousers","Shoes"} do
+        local piece=type(items[i])=="string" and GARMENTS[items[i]]
+        if not piece or piece.category~=category or piece.price then return nil end
+        if piece.gender~=0 then
+            if gender~=0 and gender~=piece.gender then return nil end
+            gender=piece.gender
+        end
+    end
+    return {items[1],items[2],items[3]}
+end
+local function shelfOK(list)
+    if list==nil then return true end
+    if type(list)~="table" or #list>12 then return false end
+    local seen={}
+    for i,slot in list do
+        if type(i)~="number" or i<1 or i>#list or i%1~=0 or type(slot)~="table"
+            or not label(slot.name) or seen[slot.name] or not clothingSet(slot.items) then return false end
+        seen[slot.name]=true
+    end
+    return true
+end
 local function reply(id,key,message,ok,requestId)
     if owner(id)~=key then return end
     local p=profiles[key]
-    net.emit(id,"wardrobe:looks",{looks=if p and p.loaded then p.looks else {},person=if p and p.loaded then p.person or false else false,
+    net.emit(id,"wardrobe:looks",{outfits=if p and p.loaded then p.outfits else nil,looks=if p and p.loaded then p.looks else {},person=if p and p.loaded then p.person or false else false,
         bag=if p and p.loaded then p.bag else nil,message=message,ok=ok,requestId=requestId})
 end
 local function restore(id,look)
@@ -59,16 +84,17 @@ local function restore(id,look)
     elseif saved then print("wardrobe: restore skipped because the restored character/preset differs for player #"..id) end
 end
 local commit
-commit=function(key,looks,equipped,done,character,stock)
+commit=function(key,looks,equipped,done,character,stock,clothes)
+    local outfits=clothes or (profiles[key] and profiles[key].outfits) or {}
     local p=profiles[key]
     if not p or p.busy or p.blocked then return false end
     local bag=stock or p.bag or {owned={},seq=0}
     local person=if character~=nil then character else p.person or false
     p.busy=true
     db.transaction({{query="INSERT INTO wardrobe_profiles(owner,payload) VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET payload=excluded.payload",
-        values={key,json.encode({looks=looks,equipped=equipped or false,person=person,bag=bag})}}},function(ok,err)
+        values={key,json.encode({looks=looks,equipped=equipped or false,person=person,bag=bag,outfits=outfits})}}},function(ok,err)
         p.busy=false
-        if ok and not err then p.looks,p.equipped,p.person,p.bag=looks,equipped or false,person,bag
+        if ok and not err then p.outfits=outfits;p.looks,p.equipped,p.person,p.bag=looks,equipped or false,person,bag
         else p.blocked=true;print("wardrobe: database commit failed; preserve the database and investigate: "..tostring(err)) end
         if done then done(ok==true and not err,err) end
         if p.deferredEquipped and not p.blocked then
@@ -100,6 +126,7 @@ local function load(id)
         local valid=type(data)=="table" and type(data.looks)=="table" and #data.looks<=12
         if valid then for _,look in data.looks do if not label(look.name) or not look_ok(look) then valid=false;break end end end
         if valid and data.equipped and not look_ok(data.equipped) then valid=false end
+        if valid then valid=shelfOK(data.outfits);if valid then p.outfits=data.outfits or {} end end
         if valid and data.person and not personOK(data.person) then valid=false end
         if valid then
             p.bag=data.bag or {owned={},seq=0}
@@ -133,14 +160,51 @@ local function available(src,requestId)
     end
     return p,key
 end
+-- Only explicit, individually stamped confirmation can reach this event.
+net.on("wardrobe:sundial",function(src,request)
+    if type(request)~="table" or type(request.id)~="number" or request.id%1~=0 then return end
+    local who=player(src);local key=owner(src)
+    if not who or not key then return end
+    local p=profiles[key]
+    local function result(ok,message)
+        if owner(src)~=key then return end
+        net.emit(src,"wardrobe:sundial-result",{id=request.id,ok=ok,message=message,
+            outfits=if ok then p.outfits else nil,person=if ok then p.person or false else nil})
+    end
+    if who.zone~=0 or not p or not p.loaded or p.busy or p.blocked then
+        return result(false,"Wardrobe unavailable. Check Free Roam and try later.")
+    end
+    local items=clothingSet(request.items)
+    if not items or not label(request.name) or request.name:find("~") or not request.name:find("%S") then
+        return result(false,"Use a short name and three matching free pieces.")
+    end
+    local person=nil
+    local shelf=table.clone(p.outfits or {})
+    local detail
+    if request.kind=="outfit" then
+        if #shelf>=12 then return result(false,"Your twelve outfit spaces are full.") end
+        for _,v in shelf do
+            if v.name:lower()==request.name:lower() then return result(false,"That name is taken. Choose a different name.") end
+        end
+        table.insert(shelf,{name=request.name,items=items})
+        detail="Outfit saved. Your character and ID are unchanged."
+    elseif request.kind=="id" and request.checked==true then
+        person={name=request.name,auto=request.auto,model=request.model,preset=request.preset,outfit={items=items}}
+        if not personOK(person) or not owns(p,person) then return result(false,"The outfit does not match this character.") end
+        detail=if person.auto then "My ID saved for your next join." else "My ID saved for manual use."
+    else return result(false,"Confirm the fit before saving your ID.") end
+    if not commit(key,p.looks,p.equipped,function(ok)
+        result(ok,if ok then detail else "Save unconfirmed. Check your closet before retrying.")
+    end,person,nil,shelf) then result(false,"Wardrobe busy. Try again later.") end
+end)
 if ViceCounter then ViceCounter({profiles=profiles,owner=owner,available=available,reply=reply,commit=commit,valid=look_ok}) end
 -- Keep the anchor independent of the twelve named looks. No account rename.
-net.on("wardrobe:person",function(src,mode,data)
+net.on("wardrobe:person",function(src,mode,data,ticket)
     local p,key=available(src)
     local who=player(src)
     if not p or not who or who.zone~=0 then return end
     local person=p.person
-    if mode=="wear" and person then return net.emit(src,"wardrobe:wear",person) end
+    if mode=="wear" and person then return net.emit(src,"wardrobe:wear",person,ticket) end
     local result
     if mode=="keep" and personOK(data) and owns(p,data) then
         person=copylook(data);person.name=data.name;person.auto=data.auto
@@ -199,9 +263,9 @@ net.on("wardrobe:delete",function(src,name,requestId)
         reply(src,key,if ok then "Saved slot deleted. Your current appearance is unchanged." else "Deletion could not be confirmed. Host review is required.",ok,requestId)
     end)
 end)
-net.on("wardrobe:wear",function(src,name)
+net.on("wardrobe:wear",function(src,name,ticket)
     local p,key=available(src);if not p or not label(name) then return end
-    for _,entry in p.looks do if entry.name==name then net.emit(src,"wardrobe:wear",entry);return end end
+    for _,entry in p.looks do if entry.name==name then net.emit(src,"wardrobe:wear",entry,ticket);return end end
     reply(src,key,"That saved look is unavailable.",false)
 end)
 net.on("wardrobe:hello",function(src)

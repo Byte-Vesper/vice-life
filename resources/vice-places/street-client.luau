@@ -95,13 +95,15 @@ net.on("sunset:street",function(v)
     if ticket==v.ticket then return end
     clearFriends();ticket=v.ticket;untilTime=now()+5
     for i,r in v.rows do
-        add({kind="player",player=r.friend,label=r.label,distance=4},{friend=r.friend,index=i})
+        add({kind="player",player=r.friend,label=r.label,distance=4},{friend=r.friend,index=i,night=v.night or r.night,porch=r.porch,corner=r.corner,palma=r.palma,bell=r.bell,mat=r.mat,blue=r.blue})
     end
     if v.title and v.line and not (IsNuiFocused and IsNuiFocused()) then notice(v.title,v.line) end
 end)
 local function allowed(id,what)
     local h=handles[id]
     if not h or muted() or not what then return false end
+    if (h.night or h.porch or h.palma or h.corner or h.bell or h.mat or h.blue) and IsNuiFocused and IsNuiFocused() then return false end
+    if h.porch and StreetView.porchCovered and StreetView.porchCovered() then return false end
     if h.counter then return what.kind=="zone" end
     return h.friend and ticket~=nil and now()<untilTime and what.kind=="player" and what.player==h.friend
 end
@@ -127,4 +129,21 @@ end)
 on("resource_stopping",function()
     stopped=true;clearFriends();hideCoffee();sites={};counter=nil
 end)
-StreetView={refresh=refreshMute,muted=muted,owns=function(id) return handles[id]~=nil end,allowed=allowed,pick=selectAction}
+StreetView={porchReady=function(friend,count)
+    if not friend or not ticket or now()>=untilTime or count<1 then return false end
+    local n=0
+    for _,h in handles do
+        if h.porch and h.friend==friend then n+=1 end
+    end
+    return n==count
+end,clearBlue=function()
+    for id,h in handles do if h.blue then remove(id) end end
+end,clearMat=function()
+    for id,h in handles do if h.mat then remove(id) end end
+end,clearBell=function()
+    for id,h in handles do if h.bell then remove(id) end end
+end,clearCorner=function()
+    for id,h in handles do if h.corner then remove(id) end end
+end,clearPorch=function()
+    for id,h in handles do if h.porch then remove(id) end end
+end,refresh=refreshMute,muted=muted,owns=function(id) return handles[id]~=nil end,allowed=allowed,pick=selectAction}

@@ -125,6 +125,8 @@ local function apply(all,b,source,e,hasKey)
         return b
     end
     local j=b.job
+    if k=="starling" then return if SuncoastStarling.apply(b,e) then b else false end
+    if k=="pier" then return if SuncoastRival.apply(b,e) then b else false end
     if not m and not invitee(j,e.actor) then return false end
     if k=="take" and m and not j and unlocked(b,e.call) then
         b.job={call=e.call,lead=e.actor,number=b.count+1}
@@ -235,6 +237,14 @@ function O.new(api,sunday,hasKey,contact,refresh)
     end
     function self.left(key) if key then views[key]=nil end end
     function self.watching(key) return views[key]~=nil end
+    function self.deskPartner(key)
+        local v=views[key]
+        local b=v and (v.tab=="pier" or v.tab=="starling") and all[v.id]
+        if not b or #b.members~=2 or not who(b,key) then return end
+        local other=b.members[3-who(b,key)].key
+        local w=views[other]
+        if w and w.tab==v.tab and w.id==v.id then return other end
+    end
     function self.idle() return state=="ready" and pending==nil end
     function self.status()
         return "Southside • "..(if pending then "filing" else state).." • entries "..seq.." • paper only"
@@ -252,7 +262,23 @@ function O.new(api,sunday,hasKey,contact,refresh)
             -- Notify only after a confirmed write. Never announce balances or owners publicly.
             for _,player in api.players() do
                 if player.key and player.key~=e.actor and player.zone==0 then
-                    if e.person and e.person.key==player.key then
+                    if e.kind=="starling" and who(nextBook,player.key) then
+                        local n=nextBook.starling
+                        if n.stage=="ticket" and not n.declined then
+                            api.say(player.id,"Starling • Pink ticket in /recovery → Southside. Your partner took a seat.")
+                        elseif n.stage=="filed" then
+                            api.say(player.id,"Starling • "..n.slip.id.." filed. Paper only.")
+                        end
+                    elseif e.kind=="pier" and who(nextBook,player.key) then
+                        local q=nextBook.pier
+                        if e.action=="yRelay" then
+                            api.say(player.id,"Pier Nine • Fuel dock confirmed. File the signed handoff in Southside.")
+                        elseif e.action=="yApprove" and not q.votes[player.key] then
+                            api.say(player.id,"Pier Nine • Partner signed. Check the offer in /recovery → Southside.")
+                        elseif e.revision~=q.rev and q.id==e.invitation then
+                            api.say(player.id,"Pier Nine • Terms changed. Review the new offer before signing.")
+                        end
+                    elseif e.person and e.person.key==player.key then
                         api.say(player.id,if e.kind=="invite" then "Southside guest job • /recovery → Southside. One call only." else "Proposed owner • Review the paper offer in /recovery → Southside.")
                     elseif e.kind=="open" and who(nextBook,player.key) then
                         api.say(player.id,"Vega family offer • Open /recovery → Southside to review.")
@@ -290,6 +316,12 @@ function O.new(api,sunday,hasKey,contact,refresh)
             local b=all[id]
             local prefix=if not who(b,p.key) then "Guest call" elseif b.closed then "Owner’s desk" else "Review offer"
             row("yVisit"..id,prefix.." · "..label(b),"primary")
+            if SuncoastStarling.available(b,p.key) then
+                row("yStar"..id,"Pink ticket · "..label(b))
+            end
+            if b.pier and SuncoastRival.available(b,p.key) then
+                row("yPier"..id,"Pier Nine · "..b.pier.id.." · "..label(b))
+            end
         end
         for _,book in sunday.finished(p.key) do
             if not all[book.id] and eligible(book,hasKey) then
@@ -375,6 +407,22 @@ function O.new(api,sunday,hasKey,contact,refresh)
     end
     local function workplace(p,b,s,d,row,tab)
         local j=b.job
+        if tab=="starling" and SuncoastStarling.available(b,p.key) then
+            local key=self.deskPartner(p.key)
+            local together=false
+            s.stamp..="-"..contact(p)
+            if key then
+                for _,other in api.players() do
+                    if other.key==key and other.zone==0 then
+                        s.stamp..="-"..contact(other);together=true;break
+                    end
+                end
+            end
+            return SuncoastStarling.show(p,b,s,d,row,together)
+        end
+        if tab=="pier" and SuncoastRival.available(b,p.key) then
+            return SuncoastRival.show(p,b,s,d,row)
+        end
         if tab=="projects" and not d.visitor then return project(p,b,s,d,row) end
         if tab=="deed" and not d.visitor then
             d.step="deed";s.objective="Ellis • The name is fresh paint. That bent spoon on hook 01 stays right there."
@@ -390,6 +438,10 @@ function O.new(api,sunday,hasKey,contact,refresh)
             for n,c in calls do
                 if unlocked(b,n) then row("yTake"..n,c.name.." · $"..c.pay.." crew","primary") end
             end
+            if SuncoastRival.available(b,p.key) then
+                row("yPier"..b.id,"Competing offers · Pier Nine")
+            end
+            if SuncoastStarling.available(b,p.key) then row("yStar"..b.id,"After hours · Pink ticket") end
             row("yProjects","Projects & branches");row("yDeed","Read signed deed")
             return
         end
@@ -464,6 +516,10 @@ function O.new(api,sunday,hasKey,contact,refresh)
         if verb=="yard" or verb=="yList" then page(key);return true end
         if verb=="yExit" then views[key]=nil;return true end
         if not self.idle() then return false,"Wait for confirmation." end
+        local night=tonumber(string.match(verb,"^yStar(%d+)$") or "")
+        if night and all[night] and SuncoastStarling.available(all[night],key) then page(key,night,"starling");return true end
+        local pier=tonumber(string.match(verb,"^yPier(%d+)$") or "")
+        if pier and all[pier] and SuncoastRival.available(all[pier],key) then page(key,pier,"pier");return true end
         local visit=string.match(verb,"^yVisit(%d+)$")
         if visit then page(key,tonumber(visit));return true end
         local opening=string.match(verb,"^yOpen(%d+)$")
@@ -476,6 +532,12 @@ function O.new(api,sunday,hasKey,contact,refresh)
         if not b then return false,"Refresh the envelope." end
         local tabs={yHome="home",yDeed="deed",yRoster="roster",yProjects="projects",yDecline="cancel"}
         if tabs[verb] then page(key,id,tabs[verb]);return true end
+        if v.tab=="starling" and SuncoastStarling.available(b,key) then
+            return save(id,SuncoastStarling.event(b,key,verb))
+        end
+        if v.tab=="pier" and SuncoastRival.available(b,key) then
+            return save(id,SuncoastRival.event(b,key,verb))
+        end
         local e={actor=key}
         if not b.closed then e.terms=terms(b) end
         local kinds={yRetract="retract",yVoid="withdraw",yName="name",yFund="fund",ySign="sign",yCancel="cancel",

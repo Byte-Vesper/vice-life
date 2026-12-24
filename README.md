@@ -2,9 +2,17 @@
 
 # Vice Life
 
-**Alpha 27 · Pick me up** brings five optional resources to private FasterMP servers. Pair up for a paid delivery, work a Suncoast recovery or meet for coffee. Most activities are built for two friends. The wardrobe, showroom and several Suncoast calls also work solo.
+**Alpha 32 · City Guide** brings the crew, wardrobe, work and nearby places together on F3. Compare specials for two, take a free coffee break or meet a friend for a paid delivery. Built for private FasterMP Free Roam servers on build 198.
 
-[**Download Alpha 27 for servers**](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-0.30.0-alpha.27.zip) · [**Upgrade from Alpha 20**](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-Alpha-20-to-27.zip) · [All upgrades and checksums](downloads/) · [Install guide](VICE-LIFE.md)
+[**Download the server ZIP**](https://github.com/Byte-Vesper/vice-life/raw/v0.35.0-alpha.32/downloads/Vice-Life-0.35.0-alpha.32.zip) · [**Upgrade from Alpha 27**](https://github.com/Byte-Vesper/vice-life/raw/v0.35.0-alpha.32/downloads/Vice-Life-Alpha-27-to-32.zip) · [Checksums](downloads/SHA256SUMS.txt) · [Install and play together](VICE-LIFE.md)
+
+## A coffee stop for two
+
+1. Open **F3 → Vice Life → Places**. Pick a café or market and compare the total for two. Browsing leaves your GPS alone.
+2. Choose a route and meet on foot. At a confirmed counter, check the phone for **Pack two coffees · Free**. Face your friend and offer to share.
+3. Save a fitting-room invitation or try a delivery. Check your balances with `/money` before taking a paid job.
+
+**Meal prices are previews.** Online handles delivery pay and vehicle trades. Paid meals and boutique purchases remain unavailable. The optional *Lunch for six* walk needs a surveyed site and starts closed. See [the complete changes](CHANGELOG.md).
 
 ## Catch a ride
 
@@ -32,7 +40,7 @@ Meet outside a café, face your friend and offer a free coffee. Either player ca
 
 A second key can change hands at your door. Find a parked shared car in the showroom by looking at it, walk into a clothing shop ready to try things on, and see the next delivery rate without asking for a new quote after every run. For Suncoast, join your friend in person, dispatch from the bay and handle the lunch box and inspection beside the car.
 
-[Try the free two-player route](docs/BREAK-TEST.md) · [Upgrade from Alpha 25](downloads/Vice-Life-Alpha-25-to-27.zip)
+[Try the free two-player route](docs/BREAK-TEST.md)
 
 ## Alpha 25 · Meet back here
 
@@ -70,7 +78,7 @@ Look at your friend to invite them to dinner or bowling. Try to leave each other
 
 | At the lanes | Back at home | In the fitting room |
 | --- | --- | --- |
-| ![A frame of Sunset Doubles](docs/sunset-lane.png) | ![Room 8 and its shared key](docs/a16-resident.png) | ![Preview a look before checkout](docs/a16-counter.png) |
+| ![A frame of Sunset Doubles](docs/sunset-lane.png) | ![Room 8 and its shared key](docs/a16-resident.png) | ![Preview a look](docs/a16-counter.png) |
 
 [Activity gallery and previous builds](docs/ACTIVITIES.md) · [Two visits to the One Pin Club](docs/SUNSET-TEST.md)
 
@@ -79,12 +87,12 @@ Look at your friend to invite them to dinner or bowling. Try to leave each other
 | Activity | Start here | What carries over |
 | --- | --- | --- |
 | City Guide | Game phone, `/places` or `/sunset` | Play three frames and share the pier. Visit shops and salons, offer a room key, bring takeout home and call an owned car at your private bay. |
-| Character & wardrobe | `/wardrobe` | Preview a character, save My ID and keep up to 12 named looks per player. Everyday clothes are free. Boutique pieces cost Online cash after a separate confirmation. |
+| Character & wardrobe | `/wardrobe` | Preview a character, save My ID and keep up to 12 named looks per player. Everyday clothes are free. Paid boutique items are unavailable. |
 | Co-op deliveries | Face a friend, `/deliveries` or `/coop menu` | Travel together between two of 40 stops. Both earn the advertised amount through separate Online wallet requests. Check both balances with `/money`. |
 | Showroom | `/showroom` | Check live offers, review your garage and confirm purchases or sales through FasterMP Online. Trades affect your wallet and ownership. |
 | Suncoast Recovery | `/recovery` | A host and spotter compare clues, sign for one car and return it together. Each gets a share of the same **simulated** receipt. |
 
-**One download, five choices.** Copy all five folders or just the ones you want. Keep their original names so the server can find existing records. The City Guide connects the other resources and uses Online for dealers, garage service and paid meals. The dealership and deliveries use FasterMP Online. Suncoast, My ID and the free wardrobe work without that wallet. The paid boutique also needs Online and City Guide.
+The ZIP includes seven resource folders. Keep their original names to preserve existing records. See [hosting requirements and recovery steps](VICE-LIFE.md).
 
 ## First call at Suncoast
 
@@ -98,26 +106,12 @@ In **Two of a Kind**, the spotter sorts out two reports while the driver brings 
 
 **Use one occupant in the recovery car.** A previous test crashed during passenger entry after a reconnect. Have the spotter walk or drive separately. Stop on disconnect, duplicate cars or a Review warning. No recovery payout reaches your wallet in this alpha.
 
-## Hosting
+## Hosting and development
 
-The server ZIP targets **FasterMP build 197 (p11.202) with Online 1.3 for trading**. Players need their own compatible client and game. The server supplies the resource scripts and browser menus. No launchers, game assets, accounts, saves or FasterMP binaries are included.
+Use the [operator guide](VICE-LIFE.md) for installation, backup, rollback and a two-player outing. Players need compatible game and FasterMP installations. This download contains server resources and their client scripts. It includes no game or FasterMP binaries.
 
-1. [Check dependencies and back up existing data](VICE-LIFE.md#before-you-install). Wait for an empty server and account for assigned cars.
-2. Extract the named release ZIP beside `server.toml`. Confirm paths such as `resources/friends-wardrobe/resource.toml`.
-3. Start the chosen modules using the [server instructions](VICE-LIFE.md#install-or-upgrade). Join Free Roam and try the chat commands above or F3.
+With Node 22.10+, Luau CLI and PowerShell 7, run `node check.mjs`, `./Package.ps1`, then `./tests/Verify-Upgrade.ps1`. Set `LUAU` and `LUAU_COMPILE` if the tools are outside PATH. The release checks cover the seven manifests, declared assets, Luau compilation, JS syntax, the shopping defaults and the exact reviewed file list. Packaging verifies both ZIPs against source. The upgrade check starts from the pinned public Alpha 27 ZIP.
 
-Upgrading from the old Suncoast preview? The same `coop-repo` folder and database are used. The original [Suncoast 0.3.0 release](https://github.com/Byte-Vesper/vice-life/releases/tag/v0.3.0) remains available.
-
-## Development and testing
-
-Run `node check.mjs` from a source checkout with Node.js 22.10+ and the Luau CLI (`luau` and `luau-compile`) on PATH. Set `LUAU` and `LUAU_COMPILE` for custom binary paths. With PowerShell 7, `./Package.ps1` runs the checks and builds the full server package and direct upgrades from Alphas 16 through 26 in `dist/`. Run `./tests/Verify-Upgrade.ps1` to check the upgrades against the bundled file manifests. A versioned ZIP with different contents is never overwritten.
-
-Run `node tests/fleet-browser.cjs` with Playwright and Chrome to check the transfer and inspection layouts. Run `node tests/dealership/review-browser.cjs` with Playwright and Chrome for an offline trade review test. For an optional browser check, run `node tests/places/sunset-browser.cjs` with Playwright and Chrome available. The illustrated card uses a local browser fixture. In-game focus, controller behavior and the physical venue still need two players. See [the engineering notes](docs/CLUB-NOTES.md) for the tested interfaces and limitations.
-
-The 90 Luau suites, four UI suites and in-memory SQLite checks use local fixtures. They cover crew roles, payouts and retries, appearance records, menus, simulated handoff and recovery after interrupted writes. Curbside pickup, coffee breaks, shop shortcuts, roadside assistance, getaway signals, face-to-face route sharing, Last Stop, White Glove, The Last Key, Sundays Off, The Family Offer and showroom typing still need the two-PC playtest. [See the playtest checklist](docs/ROADMAP.md#alpha-playtest).
-
-Run `node tests/menu-preview.mjs` for local menu fixtures. It prints a loopback address. The available paths are `/showroom`, `/trade`, `/garage`, `/characters`, `/clothing`, `/saved`, `/crew`, `/invite`, `/ready`, `/bag`, `/enroute`, `/ellis`, `/loading`, `/drop`, `/route`, `/receipt`, `/start`, `/transfer`, `/placement`, `/drive`, `/pump`, `/inspection` and `/handoff`. Fixtures use made-up data. The server closes after 20 minutes. Edit shared controls in `menu-kit/` and run `node menu-kit/sync.mjs --write` before testing.
-
-Run `node tests/preview.mjs` for a local Suncoast UI preview. Add `?stage=dispatch`, `?stage=job`, `?stage=ballot`, `?stage=partners`, `?stage=familyOffer`, `?stage=southside`, `?stage=openingDay`, `?stage=sunday`, `?stage=sundayLedger`, `?stage=concierge`, `?stage=inspection`, `?stage=valet`, `?stage=predict`, `?stage=watch&hud`, `?stage=patch`, `?stage=shelf`, `?stage=paid`, `?stage=evidence`, `?stage=standdown`, `?stage=locker` or `?stage=filed` to the printed URL. Stop with Ctrl+C.
+The [Alpha 27 tag](https://github.com/Byte-Vesper/vice-life/tree/v0.30.0-alpha.27) preserves the earlier regression harness, guides and upgrades. Older activity notes and fixtures in this repository describe their original builds. The Alpha 32 operator guide takes precedence for controls and payments.
 
 [Catalog and map credits](docs/CREDITS.md) · Independent community project, unaffiliated with FasterMP or the game publisher.

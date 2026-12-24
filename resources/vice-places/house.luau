@@ -2,8 +2,9 @@
 -- supper. Only server-observed positions are recorded. No interior or warp.
 function Sundial(api)
     local state={rooms={},orders={},bays={},serial=0}
+    local porch,mat
     local ready,writing=false,false
-    local cards,invites,watch,serial={},{},{},0
+    local cards,invites,serial={},{},0
     local function same(id,key)
         local p=player(id)
         return p and p.key==key
@@ -18,6 +19,7 @@ function Sundial(api)
     local function valid(s)
         if type(s)~="table" or type(s.rooms)~="table" or type(s.bays)~="table" or type(s.orders)~="table"
             or type(s.serial)~="number" or s.serial<0 or s.serial%1~=0 then return false end
+        if not CityCheckout.valid(s) then return false end
         local guests={}
         for k,h in s.rooms do
             if type(k)~="string" or type(h)~="table" or not api.point(h.pos) or type(h.lamp)~="boolean" then return false end
@@ -52,12 +54,15 @@ function Sundial(api)
     local function copy() return json.decode(json.encode(state)) end
     local function commit(s,done,rejected)
         if not ready or writing or not valid(s) then return false end
-        writing=true
+        local ticket={}
+        writing=ticket
         local ok=pcall(db.transaction,{{query="INSERT INTO sundial_state(id,payload) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload",values={json.encode(s)}}},function(success,err)
+            if writing~=ticket then return end
             if not success or err then fault();if rejected then rejected() end;return end
-            state=s;writing=false;done()
+            if porch then porch.changed(state.rooms,s.rooms) end
+            state=s;writing=false;if mat then mat.checkRooms() end;done()
         end)
-        if not ok then fault() end
+        if not ok and writing==ticket then fault() end
         return ok
     end
     local function address(key)
@@ -67,6 +72,15 @@ function Sundial(api)
     local function at(p,h)
         return h and api.foot(p) and api.dist(p.pos,h.pos)<=6
     end
+    -- Inside Sundial. Never export a key, address, invitation or room record.
+    provide("evening_at_home",function(id)
+        if invoking()~="vice-evening" or not ready or writing then return false end
+        local p=player(id)
+        if not p or not p.pos then return false end
+        local owner,h=address(p.key)
+        return owner==p.key and at(p,h) and math.abs(p.pos.z-h.pos.z)<=1
+    end)
+
     local function idle(p)
         return api.free(p) and not api.crew(p.id).busy
     end
@@ -93,10 +107,7 @@ function Sundial(api)
         end
         return best
     end
-    local function cash(id)
-        local ok,n=pcall(call,"online","balance",id)
-        if ok and type(n)=="number" and n>=0 and n%1==0 then return n end
-    end
+    local retail=CityCheckout.new(api,{current=function() return state end,copy=copy,commit=commit,send=send,stop=stop,idle=idle,available=function() return ready and not writing end})
     local function checkIn(p,seq)
         local key=p.key
         local owner,h=address(key)
@@ -119,60 +130,24 @@ function Sundial(api)
         if inv then sheet.from=inv.name end
         if o then sheet.order=o.meal;sheet.number=o.number;sheet.pending=o.pending end
         if s and not o then
-            sheet.place=s.name;sheet.price=if s.kind=="cafe" then 18 else 12
-            sheet.meal=if s.kind=="cafe" then "Corner pie" else "Picnic basket"
-            sheet.balance=cash(p.id)
+            sheet.place=s.name
+            local sample=CityFoodSample(s)
+            if sample then sheet.meal=sample.meal;sheet.price=sample.price;sheet.previewOnly=true end
         end
         serial+=1;sheet.token=serial
         cards[p.id]={key=key,token=serial,untilTime=now()+40,owner=owner,invite=q and q.key,from=inv and inv.from,keyStamp=inv and inv.stamp,
-            shop=s and s.key,before=sheet.balance,number=o and o.number,shared=h and h.guest,pos=table.clone(p.pos)}
+            shop=s and s.key,number=o and o.number,shared=h and h.guest,pos=table.clone(p.pos)}
+        retail.describe(p,s,cards[p.id],sheet)
         net.emit(p.id,"places:house",sheet)
-    end
-    local function finish(id,key,number,paid)
-        local o=state.orders[key]
-        if not o or o.number~=number or not o.pending or writing or not ready then return end
-        local s=copy()
-        if paid then s.orders[key].pending=false else s.orders[key]=nil end
-        commit(s,function()
-            send(id,key,o.meal,if paid then "Packed for home · #"..number.." · $"..o.price else "Order cancelled. No meal added.")
-        end)
     end
     local function order(p,card,free)
         local id,key=p.id,p.key
         local s=stop(p)
-        if state.orders[key] or not s or card.shop~=s.key then return api.tell(id,"Order unchanged","Return to the counter and refresh.") end
-        local price=if free then 0 elseif s.kind=="cafe" then 18 else 12
-        if price>0 and (not card.before or card.before<price or cash(id)~=card.before) then
-            return api.tell(id,"Balance changed","Check Online and request a new total.")
-        end
+        if retail.held(key) or state.orders[key] or not s or card.shop~=s.key then return api.tell(id,"Order unchanged","Check your order first.") end
+        if not free then return api.tell(id,"Price only","Checkout needs an itemized receipt. Coffee is free.") end
         local nextState=copy();nextState.serial+=1
-        local n=nextState.serial
-        local meal=if free then "Coffee for two" elseif s.kind=="cafe" then "Corner pie" else "Picnic basket"
-        nextState.orders[key]={number=n,meal=meal,price=price,before=card.before,pending=price>0}
-        commit(nextState,function()
-            if free then return send(id,key,meal,"On the house · Take it home to share.") end
-            local current=player(id)
-            if not same(id,key) or now()>card.untilTime or stop(current)~=s or cash(id)~=card.before then return finish(id,key,n,false) end
-            local ok,result=pcall(call,"online","charge",id,price,"Sundial #"..n)
-            if ok and result==false then return finish(id,key,n,false) end
-            if not ok or result~=true then return send(id,key,"Order on hold","Check /money with the host. Don't pay twice.") end
-            watch[key]={id=id,number=n,untilTime=now()+12}
-            send(id,key,"Order #"..n,"Waiting for Online payment.")
-        end)
-    end
-    local function poll()
-        if not ready or writing then return end
-        for key,w in watch do
-            local o=state.orders[key]
-            local balance=if same(w.id,key) then cash(w.id) else nil
-            if not o or o.number~=w.number or not o.pending then watch[key]=nil
-            elseif not same(w.id,key) or now()>w.untilTime then
-                watch[key]=nil;send(w.id,key,"Order held","Ask the host to review your Online payment.")
-            elseif balance==o.before-o.price then watch[key]=nil;return finish(w.id,key,w.number,true)
-            elseif balance and balance~=o.before then
-                watch[key]=nil;send(w.id,key,"Order held","Wallet activity changed. Ask the host to review.")
-            end
-        end
+        nextState.orders[key]={number=nextState.serial,meal="Coffee for two",price=0,pending=false}
+        commit(nextState,function() send(id,key,"Coffee for two","On the house · Take it home to share.") end)
     end
 
     local function pose(p,meal,ticket)
@@ -180,7 +155,7 @@ function Sundial(api)
         net.emit(p.id,"places:break",{ticket=ticket,kind=if meal=="Coffee for two" then "drink" else "meal"})
     end
     local picnic=CityPicnic and CityPicnic({
-        foot=api.foot,dist=api.dist,idle=idle,tell=api.tell,stop=stop,pose=pose,
+        foot=api.foot,dist=api.dist,idle=idle,tell=api.tell,stop=stop,pose=pose,coffeeStop=api.coffeeStop,coffeeTrip=api.coffeeTrip,
         ready=function() return ready and not writing end,
         order=function(key) return state.orders[key] end,
         consume=function(key,number,done,rejected)
@@ -215,6 +190,7 @@ function Sundial(api)
             if pt then api.route(p,v,pt,verb=="bay") end
             return
         end
+        if verb=="checkout" or verb=="proof" then return retail.act(p,card,data) end
         if verb=="coffee" or verb=="buy" then return order(p,card,verb=="coffee") end
         local s=copy()
         if verb=="room" and not owner and api.foot(p) and api.dist(card.pos,p.pos)<=2 then
@@ -289,6 +265,29 @@ function Sundial(api)
     end
     -- The same home key rules apply on the doorstep and in the phone.
     -- Only the two people at the door can see their own offer and reply.
+    if SundialPorch then
+        porch=SundialPorch(api,function(p,q)
+            local h=state.rooms[p.key]
+            if not ready or not h or not idle(p) then return false end
+            local function here(r)
+                return r.car==false and api.dist(r.pos,h.pos)<=6 and math.abs(r.pos.z-h.pos.z)<=1.5
+            end
+            return here(p) and (not q or (q.key~=h.guest and idle(q) and here(q)))
+        end,function(p,q)
+            return not writing and not invitation(p) and (not q or not invitation(q))
+        end,function(owner)
+            local home=ready and state.rooms[owner]
+            return home and home.pos
+        end)
+    end
+    local corner=CornerCounter and CornerCounter(api,porch,stop,idle,function() return ready and not writing end)
+    if WelcomeMat then
+        mat=WelcomeMat(api,function() return ready and not writing end,
+            function(key) return address(key) end,stop)
+    end
+    local blue=PorchlightBlue and PorchlightBlue(api,stop,function()
+        return ready and not writing
+    end,function(key) return mat and mat.resting(key) end)
     local function social(p,q,verb,stamp)
         if not ready or writing or not api.foot(p) or not api.foot(q) or p.key==q.key
             or api.dist(p.pos,q.pos)>4 or not idle(p) or not idle(q) then return end
@@ -316,9 +315,42 @@ function Sundial(api)
                 end
             end
         end
+        if porch and not locked then
+            local options,exclusive=porch.list(p,q)
+            if exclusive then rows={};locked=true end
+            for i,option in options do table.insert(rows,i,option) end
+        end
+        if api.palma and not locked then
+            local option=api.palma(p,q)
+            if option then table.insert(rows,option) end
+        end
+        if corner then
+            local pie,exclusive=corner.list(p,q,locked)
+            if exclusive then
+                for _,r in rows do
+                    if r.verb=="porch/close" or r.verb=="porch/leave" then table.insert(pie,r) end
+                end
+                rows=pie;locked=true
+            elseif pie then table.insert(rows,1,pie[1]) end
+        end
+        if mat and not locked then
+            local options,only=mat.list(p,q)
+            if only then rows={};locked=true end
+            for _,opt in options or {} do table.insert(rows,opt) end
+        end
+        if blue and not locked then
+            local items,only=blue.list(p,q)
+            if only then rows={};locked=true end
+            for _,item in items or {} do table.insert(rows,item) end
+        end
         if not verb then return rows,locked end
         for _,row in rows do
             if row.verb~=verb or row.stamp~=stamp then continue end
+            if blue and verb:sub(1,5)=="blue/" then return blue.pick(p,q,verb:sub(6),stamp) end
+            if mat and verb:sub(1,4)=="mat/" then return mat.pick(p,q,verb:sub(5),stamp) end
+            if api.palma and verb:sub(1,5)=="moon/" then return api.palma(p,q,verb,stamp) end
+            if corner and verb:sub(1,7)=="corner/" then return corner.pick(p,q,verb,stamp) end
+            if porch and verb:sub(1,6)=="porch/" then return porch.pick(p,q,verb,stamp) end
             if verb=="passKey" or verb=="undoKey" then
                 invites[if verb=="passKey" then p.id else q.id]=nil
                 for _,person in {p,q} do api.tell(person.id,"Room 8","Key offer closed. Access unchanged.") end
@@ -377,20 +409,20 @@ function Sundial(api)
         local n=tonumber(args[1]);local q=n and player(n)
         local o=q and state.orders[q.key]
         if not o or not o.pending then return end
-        print("Sundial order #"..o.number.." before $"..o.before.." total $"..o.price.." now "..tostring(cash(n)))
-        if not watch[q.key] and tonumber(args[2])==o.number and (args[3]=="paid" or args[3]=="void") then
-            finish(n,q.key,o.number,args[3]=="paid")
-        end
+        print("Sundial order #"..o.number.." held. Read-only review.")
     end
     register_command("sundial",review,{help="Console room state and meal receipt review"})
     on("resource_started",init)
-    set_interval(500,poll)
     return {act=act,social=social,observe=observe,atBay=atBay,garageClear=garageClear,coffee=function(p,s)
         if ready and not writing and idle(p) then order(p,{shop=s.key},true) end
     end,leave=function(p)
+        if blue then blue.leave(p) end
+        if mat then mat.leave(p) end
+        if porch then porch.leave(p) end
+        if corner then corner.leave(p) end
         if picnic then picnic.leave(p) end
+        retail.leave(p)
         cards[p.id]=nil;invites[p.id]=nil
-        if p.key then watch[p.key]=nil end
         for id,x in invites do if x.id==p.id then invites[id]=nil end end
     end,owner=function(p) local owner=address(p.key);return owner end}
 end

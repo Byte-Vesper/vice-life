@@ -1,7 +1,7 @@
 description = "Vice Life • City Guide, shop counters and parking"
-version = "0.11.0"
-server_scripts = ["shops.luau", "lift.luau", "picnic.luau", "house.luau", "lane.luau", "sunset-store.luau", "pin-book.luau", "one-pin.luau", "getaway.luau", "street.luau", "sunset.luau", "server.luau"]
-client_scripts = ["pin.luau", "evening.luau", "phone.luau", "getaway-client.luau", "street-client.luau", "break-client.luau", "client.luau"]
+version = "0.22.0-dev"
+server_scripts = ["shops.luau", "food-board.luau", "lift.luau", "picnic.luau", "sample.luau", "porch.luau", "corner.luau", "corner-server.luau", "mat.luau", "mat-server.luau", "blue.luau", "blue-server.luau", "checkout.luau", "house.luau", "lane.luau", "sunset-store.luau", "pin-book.luau", "one-pin.luau", "getaway.luau", "nightjar.luau", "bell.luau", "bell-server.luau", "street.luau", "party-lane.luau", "sunset.luau", "awning.luau", "awning-server.luau", "moon.luau", "moon-server.luau", "server.luau"]
+client_scripts = ["pin.luau", "evening.luau", "phone.luau", "getaway-client.luau", "street-client.luau", "break-client.luau", "awning-client.luau", "moon-client.luau", "porch-client.luau", "corner-client.luau", "bell-client.luau", "mat-client.luau", "blue-client.luau", "client.luau"]
 
 ui_page = "ui/index.html"
-files = ["ui/index.html", "ui/evening.css", "ui/evening.js"]
+files = ["ui/index.html", "ui/evening.css", "ui/evening.js", "ui/porch.css", "ui/porch.js", "ui/corner.css", "ui/corner.js", "ui/bell.css", "ui/bell.js", "ui/mat.css", "ui/mat.js", "ui/blue.css", "ui/blue.js"]

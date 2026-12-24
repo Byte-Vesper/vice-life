@@ -3,7 +3,7 @@ const el=id=>document.getElementById(id), money=n=>'$'+Number(n).toLocaleString(
 let state=null, inventory='buy', affordable=false, sortPrice=false;
 let submittedOffer=null,offer=null,requestSerial=0,awaitingOffer=0,submitting=false;
 const search=el('search');
-let pendingKey=null;
+let pendingKey=null, shelves={};
 let session=0,canType=false,keypadOpen=false;
 function focusSearch(){search.focus({preventScroll:true});}
 // Only a price lookup can be delayed or repeated. A confirmation is sent
@@ -90,7 +90,7 @@ function openPanel({query,session:id,canType:enabled}){
   clearReview();
   offer=null;submittedOffer=null;awaitingOffer=0;submitting=false;
   session=id;canType=enabled===true;keypadOpen=false;
-  state=null;pendingKey=null;
+  state=null;pendingKey=null;shelves={};el('dealer').textContent='Showroom';
   el('panel').hidden=false;el('confirm').hidden=true;
   el('balance').textContent='—';el('garage').textContent='';
   el('category').value='';
@@ -151,7 +151,7 @@ function syncTools(){
 }
 function render(){
   const list=el('cars');list.replaceChildren();el('results').scrollTop=0;el('empty').hidden=true;el('matches').textContent='';
-  if(!state||state.error){message(state?.error||'Loading catalog…');return;}
+  if(!state||state.error){el('balance').textContent='—';el('garage').textContent='—';if(state?.error)el('location').textContent='Refresh to check the dealer again.';message(state?.error||'Loading catalog…');return;}
   el('dealer').textContent=inventory==='sell'?'My garage':'Showroom';
   el('location').textContent=inventory==='sell'?'Sell anywhere for half the original price, rounded down.':state.nearby?'At the dealer · Purchases available':state.distance!=null?state.dealer+' · '+state.distance+' m away. Visit to buy.':'Visit a dealership to buy.';
   el('balance').textContent=money(state.cash);el('garage').textContent=`${state.owned.length} / 10`;
@@ -174,11 +174,12 @@ function render(){
       hint.textContent=owned?'Owned':money(car.price-state.cash)+' short';price.append(hint);
     }
     const button=document.createElement('button');button.textContent=selling?'Review sale':'Review purchase';
-    button.disabled=submitting||state.purchaseEnabled!==true||!!(state.trade&&state.trade.status!=='committed');
+    const reason=blocked(car,selling);if(reason)button.textContent=reason;
+    button.disabled=!!reason||submitting||state.purchaseEnabled!==true||!!(state.trade&&state.trade.status!=='committed');
     button.onclick=()=>{
       if(button.disabled||el('panel').hidden||!el('confirm').hidden||submitting)return;
-      reviewItem={action:selling?'sell':'buy',name:car.name,scroll:el('results').scrollTop};
-      el('confirm').hidden=false;requestTyping(false);
+      reviewItem={action:selling?'sell':'buy',name:car.name,price:car.price,scroll:el('results').scrollTop};
+      el('cancel').textContent=selling?'Back to my garage':'Back to showroom';el('confirm').hidden=false;requestTyping(false);
       requestOffer();
     };
     card.append(title,cat,price,button);list.append(card);
@@ -186,10 +187,10 @@ function render(){
   const total=list.children.length;
   el('matches').textContent=total+' '+(total===1?'vehicle':'vehicles');
   if(!total){
-    el('empty').hidden=false;el('empty').textContent=selling&&!rows.length?'Your garage is empty. Browse the showroom to find a car.':'Try another category or clear the search and budget filters.';
-    message('No vehicles match your filters.');
+    el('empty').hidden=false;el('empty').textContent=selling&&!rows.length?'Your garage is empty. Browse the showroom to find a car.':selling?'Try a different name or select All vehicles.':'Clear the search, select All vehicles or turn off Within budget.';
+    message(selling&&!rows.length?'No cars in My garage yet.':'No vehicles match your filters.');
   }
-  else message(selling?'Select an owned vehicle to review its sale price.':'Select a vehicle to review a purchase.');
+  else message(selling?'Select an owned vehicle to review its sale price.':state.owned.length>=10?'Garage full. Review a sale in My garage to free a space.':!state.nearby?'Browse here. Visit the dealer to buy.':'Choose a car to check the price before you buy.');
   if(state.trade){
     const t=state.trade;
     const label=t.action==='sell'?'Sale':'Purchase';
@@ -210,9 +211,38 @@ function render(){
   }
   if(state.purchaseEnabled!==true)message('Trading is unavailable while your wallet, garage or receipt storage is checked.');
 }
+function blocked(car,selling){
+  if(selling)return '';
+  if(state.owned.some(c=>c.name.toLowerCase()===car.name.toLowerCase()))return 'In garage';
+  if(state.owned.length>=10)return 'Garage full';
+  if(car.price>state.cash)return 'Over budget';
+  return state.nearby?'':'Visit dealer';
+}
+function rememberRow(){
+  const row=[...el('cars').children].find(r=>r.children[3]===document.activeElement);
+  return {name:row?.children[0].textContent,top:el('results').scrollTop};
+}
+function restoreRow(saved){
+  el('results').scrollTop=saved.top||0;
+  if(!saved.name||!el('confirm').hidden)return;
+  const row=[...el('cars').children].find(r=>r.children[0].textContent===saved.name);
+  const button=row?.children[3];
+  if(!button||button.disabled){el('refresh').focus();return;}
+  button.focus({preventScroll:true});button.scrollIntoView?.({block:'nearest'});
+}
+function validateReview(){
+  if(!reviewItem||submitting||!state||state.error||state.purchaseEnabled!==true||
+     (!offer&&!awaitingOffer&&el('renew').hidden))return;
+  const sale=reviewItem.action==='sell';
+  const item=(sale?state.owned:state.cars).find(c=>c.name===reviewItem.name);
+  if(!item)return quoteFailure(sale?'This car left your garage. Go back to see your cars.':'This car left the catalog. Go back to choose another.',false);
+  if(item.price!==reviewItem.price||blocked(item,sale)||(offer&&state.cash!==offer.cash))
+    quoteFailure('Your garage, location or price changed. Go back to review the new details.',false);
+}
 function apply(next){
+  const saved=rememberRow();
   state=next;
-  if(reviewItem&&(offer||awaitingOffer)&&(state?.purchaseEnabled===false||state?.error||(state?.trade&&state.trade.status!=='committed'))){
+  if(reviewItem&&(offer||awaitingOffer||!el('renew').hidden)&&(state?.purchaseEnabled!==true||state?.error||(state?.trade&&state.trade.status!=='committed'))){
     quoteFailure('Trading is on hold. Go back and check your last trade before reviewing another price.',false);
   }
   if(state&&!state.error){
@@ -238,7 +268,8 @@ function apply(next){
   const category=el('category'),old=category.value;category.replaceChildren(new Option('All vehicles',''));
   const rows=state&&!state.error?(inventory==='sell'?state.owned:state.cars):[];
   for(const cat of [...new Set(rows.map(c=>c.category))].sort())category.add(new Option(cat,cat));
-  category.value=old;render();
+  category.value=old;if(category.selectedIndex===-1)category.value='';render();restoreRow(saved);
+  validateReview();
 }
 function close(){hidePanel();post('close').catch(()=>message('Could not release focus. Press Ctrl+Shift+F8.'));}
 el('close').onclick=close;
@@ -250,14 +281,23 @@ el('cancel').onclick=()=>{
     const item=rows.find(card=>card.children[0].textContent===last.name);
     const button=item?.children[3];
     el('results').scrollTop=last.scroll;
-    if(button&&!button.disabled){button.focus({preventScroll:true});return;}
+    if(button&&!button.disabled){button.focus({preventScroll:true});button.scrollIntoView?.({block:'nearest'});return;}
     if(submitting){el('check-status').focus();return;}
   }
   focusSearch();requestTyping(true);
 };
 function switchInventory(tab){
   if(inventory===tab||!el('confirm').hidden)return;
-  inventory=tab;el('category').value='';search.value='';syncTools();apply(state);
+  shelves[inventory]={query:search.value,category:el('category').value,top:el('results').scrollTop,sortPrice};
+  const shelf=shelves[tab]||{};
+  inventory=tab;search.value=shelf.query||'';sortPrice=!!shelf.sortPrice;
+  el('category').value='';syncTools();apply(state);
+  if(shelf.category){
+    el('category').value=shelf.category;
+    if(el('category').selectedIndex===-1)el('category').value='';
+    render();
+  }
+  el('results').scrollTop=shelf.top||0;
 }
 el('sell-tab').onclick=()=>switchInventory('sell');
 el('buy-tab').onclick=()=>switchInventory('buy');
@@ -320,7 +360,13 @@ window.addEventListener('message',({data})=>{
   if(data?.type==='dealer-close')hidePanel();
   if(data?.type==='dealer-loading')openPanel(data);
   if(data?.type==='dealer-edit')nativeEdit(data);
-  if(data?.type==='dealer-state')apply(data.state);
+  if(data?.type==='dealer-state'&&data.state?.session===session&&!el('panel').hidden)apply(data.state);
+  if(data?.type==='dealer-check-needed'&&data.session===session&&submitting&&
+      data.quote===submittedOffer?.id&&!el('panel').hidden){
+    const hint='Still waiting for a receipt. Use Check trade or reopen the showroom. Don’t buy or sell again.';
+    message(hint);
+    if(!el('confirm').hidden)el('confirm-info').textContent=hint;
+  }
   if(data?.type==='dealer-quote'){
     const reply=data.data;
     if(!awaitingOffer||el('panel').hidden||el('confirm').hidden||reply?.session!==session||reply.request!==awaitingOffer||submitting)return;
@@ -354,3 +400,46 @@ window.addEventListener('message',({data})=>{
     el('commit').textContent=(q.action==='sell'?'Sell for ':'Buy for ')+money(q.amount);el('commit').disabled=false;
   }
 });
+
+// Native FasterMP navigation is active only on an open interactive surface.
+if(typeof window.SixMPad?.bind==='function'){
+  // :focus-visible can remain off after a mouse click when a pad takes over.
+  const ring=document.createElement('style');
+  ring.textContent='html[data-sixm-input="pad"] :is(button,select,input,textarea):focus{outline:3px solid #ffc371!important;outline-offset:-3px}';
+  document.head.append(ring);
+  const visible=b=>b&&!b.disabled&&!b.closest('[hidden],[inert]')&&b.getClientRects().length;
+  const connect=(root,back,preferred,order,custom)=>{
+    const label=root.querySelector('.foot > span:last-child,footer > span:last-child');
+    const initial=label?.textContent;
+    const reset=()=>{if(label)label.textContent=initial;};
+    if(label)for(const key of ['pointerdown','keydown'])window.addEventListener(key,reset,true);
+    window.SixMPad.bind(root,{back,preferred,handle(action,active,source){
+      if(label)label.textContent=source==='keyboard'?initial:'Back · Close';
+      if(action==='back')return false;
+      if(!['accept','down','up','left','right'].includes(action))return false;
+      if(custom?.(action,active))return true;
+      const items=(order?order():[...root.querySelectorAll('button,input,select,textarea')]).filter(visible);
+      const i=items.indexOf(active);
+      // A disappearing row must never turn the next press into a purchase
+      // or an invitation to a different player. Restore focus first.
+      if(i<0){
+        const first=preferred();
+        if(items.includes(first))first.focus();
+        else items[0]?.focus();
+        return true;
+      }
+      if(action==='down'||action==='up'){
+        const next=items[(i+items.length+(action==='down'?1:-1))%items.length];
+        next.focus();next.scrollIntoView({block:'nearest',inline:'nearest'});
+        return true;
+      }
+      return false;
+    }});
+  };
+
+    connect(el('panel'),back,()=>el('buy-tab'),null,(action,active)=>{
+      if(action!=='accept'||active!==search)return false;
+      el('keyboard').click();return true;
+    });
+    connect(el('confirm'),back,()=>el('cancel'));
+}

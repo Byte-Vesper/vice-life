@@ -41,7 +41,7 @@ async function submit(id,stamp){
   }catch{alertLine('No confirmation. Refresh before trying again.');}
   finally{waiting=false;board.classList.toggle('waiting',false);}
 }
-function close(){post('close').catch(()=>alertLine('Use F9 and enter nui release to return to the game.'))}
+function close(){post('close').catch(()=>alertLine('Open the console and enter nui release to return to the game.'))}
 $('exit').onclick=close;
 $('refresh').onclick=()=>submit(state?.page==='locker'?'desk':'refresh',state?.stamp);
 function crew(s){
@@ -331,6 +331,26 @@ function sale(s,d){
   else noteBox('Review your share','Last signature buys the yard, name, clients and expansion rights. Changes clear signatures.');
   put(details,'p','One vote each, even at $0. Contributions are final. No resale or transfers.','fine-print');
 }
+function pierOffer(s,q){
+  const card=block('Pier Nine   /   '+q.id+'   ·   v'+q.revision);
+  line(card,'The Missing Magnet',['New','Known','First call'][q.refs]);
+  if(q.stage==='quote'){
+    line(card,q.rival+' · Signed delivery',cash(q.rivalFee));
+    put(card,'p',q.refs===2?'You win a matching offer.':'White Heron wins a matching offer.');
+  }else line(card,'Clerk’s choice',q.winner);
+  if(q.fee){
+    line(card,q.service,cash(q.fee));
+    put(card,'small','Base '+cash(q.base)+(q.fee>q.base?' + $200 delivery':'')+(q.wage?' − $125 wage':''));
+    if(q.stage!=='lost')line(card,'Sample share '+cash(q.share)+' each','Yard '+cash(q.margin));
+  }else put(card,'p','Stand down · No fees or reference change');
+  if(q.stage==='quote'){
+    for(const m of list(q.crew))line(card,m.name,m.ready?'Signed':'Review');
+  }
+  if(q.reader)line(card,'Called the fuel dock',q.reader);
+  if(q.slip)put(card,'p','Last signed slip · '+q.slip.id+' · '+q.slip.service+' · '+cash(q.slip.fee)+' · Filed by '+q.slip.by,'remember');
+  noteBox(({quote:'Before launch',lost:'Call passed',dock:'Delivery awarded',proof:'Clerk’s copy',filed:'Signed delivery'})[q.stage],s.objective);
+  put(details,'p','Paper rehearsal only. No car, pay or till changes.','fine-print');
+}
 function ownerDesk(s,d){
   const stats=put(details,'section','','account-pair');
   amount(stats,'Yard till · available',cash(d.till-d.held),'mint');
@@ -414,17 +434,69 @@ function ownerJob(s,d){
     permitted(s,'yCrew')?(d.friend?d.friend+' will verify your choice.':'Invite a partner first, or choose a service to work solo.'):d.lead+' is choosing a service.';
   noteBox(prompt,text);
 }
+function starlingPanel(s,n){
+  const ticket=put(details,'section','','night-ticket');
+  put(ticket,'div','Starling Drive-In    /    11:47 PM','kicker');
+  put(ticket,'h1','Six Spaces to Midnight');
+  if(n.stage!=='choice')put(ticket,'div','01   /   One more space     ·     '+n.id,'night-stub');
+  const main=put(details,'section','','block');
+  if(n.stage==='ticket'){
+    put(main,'p','Pearl Ríos   /   Radio','kicker');
+    put(main,'p','“Cream coupe. Row G, space six. Move it to twelve. Three thousand for the pair of you. And leave those nice shirts at home.”','strong');
+    put(main,'small','Optional call · Paper only · No vehicle required');
+  }else{
+    const lot=put(main,'div','','night-lot');
+    const place=n.slip?.position||'G11';
+    lot.setAttribute('aria-label','Cream coupe at '+place);
+    for(let space=6;space<=12;space++){
+      const bay=put(lot,'div','G'+space);
+      if('G'+space===place){
+        const car=put(bay,'i','','night-car');
+        car.setAttribute('aria-hidden','true');
+      }
+    }
+    const comparing=n.stage==='choice';
+    if(comparing)main.classList.add('night-choice');
+    const clues=comparing?put(main,'div','','night-clues'):main;
+    if(n.radio){
+      const message=put(clues,'div');
+      put(message,'small',n.warned?'Radio · Shared':'Radio · Only you','kicker');
+      put(message,'p','“'+n.radio+'”','strong');
+    }
+    if(n.slide){
+      const slide=put(clues,'div','','night-slide');
+      put(slide,'small',n.pinned?'Booth  /  Shared':'Booth  /  Only you');
+      put(slide,'strong',n.slide);
+      put(slide,'small','Dated tomorrow');
+    }
+    if(n.stage==='choice'){
+      put(main,'p','G11 · Sol keeps the coupe. Pearl pays $0.');
+      put(main,'p','G12 · Auction under Suncoast’s name. $1,500 each.');
+    }
+  }
+  const names={radio:'Radio',booth:'Booth',hold:'Hold',cross:'Move'};
+  for(const m of list(n.crew)){
+    const role=names[m.role]||'No seat';
+    const vote=n.stage==='choice'||n.slip?' · '+(names[m.vote]||'Deciding'):'';
+    line(main,m.name+(m.me?' · You':''),role+vote);
+  }
+  if(n.slip)line(main,'Simulated slip '+n.slip.id,cash(n.slip.each)+' each');
+  noteBox(({ticket:'Pink ticket',line:'At the light',choice:'Both owners decide',paused:'Parked for later',filed:'Case filed'})[n.stage],s.objective);
+  if(n.stage!=='choice')put(details,'p','Practice only. Wallets, business funds and references stay unchanged.','fine-print');
+}
+
 function yardPanel(s){
   const d=s.yard;
   $('ticket').hidden=true;
   $('feeMode').textContent='Paper only';
   $('refresh').textContent='Refresh';
+  if(d.starling){starlingPanel(s,d.starling);return;}
   const card=put(details,'div','','yard-sign');
   card.append($('yardKeys').content.cloneNode(true));
   const label=d.visitor?'Guest pass':d.deed?'Deed  /  S–'+d.deed:d.name?'Offer  /  V'+d.terms:'Vega family';
   put(card,'div',label,'kicker');
   put(card,'h1',d.name||'Southside');
-  const place={directory:'Family offers',offer:'Purchase agreement',deed:'Signed deed',desk:'Owner’s desk',projects:'Projects & branches',job:'Service desk',wait:'Office'};
+  const place={directory:'Family offers',offer:'Purchase agreement',deed:'Signed deed',desk:'Owner’s desk',pier:'Competing offers',projects:'Projects & branches',job:'Service desk',wait:'Office'};
   put(card,'div',(d.name?(d.trial?'Practice':'Chapter')+'  /  ':'')+place[d.step],'sun-sub');
   if(d.step==='directory'){
     const el=block('The family offer  /  '+cash(d.price));
@@ -440,6 +512,7 @@ function yardPanel(s){
     }
     put(details,'p','One to four owners. Practice and chapter books are separate. Your Online wallet stays unchanged.','fine-print');
   }else if(d.step==='offer'||d.step==='deed')sale(s,d);
+  else if(d.step==='pier')pierOffer(s,d.pier);
   else if(d.step==='desk')ownerDesk(s,d);
   else if(d.step==='projects')yardProjects(s,d);
   else if(d.step==='job')ownerJob(s,d);
@@ -579,7 +652,7 @@ function roadCard(parent,s){
     const bar=put(parent,'progress');bar.max=s.duration;bar.value=s.hold||0;
     put(parent,'p',(s.work?'Service':s.fuelStop?'At the pump':s.phase==='returned'?'Handoff':'Parking')+' · '+Math.max(0,s.duration-(s.hold||0))+'s');
   }
-  if(parent===hud&&s.roadside&&!s.work)put(parent,'p','Left Alt or LB + Y  ·  Face the car','remember');
+  if(parent===hud&&s.roadside&&!s.work)put(parent,'p','Face the car for roadside help','remember');
   if(parent===hud&&s.phase==='survey'&&s.lead)put(parent,'p','Face red from 8–10 m  ·  Place Dominator','remember');
   if(parent===hud&&s.phase==='invite'&&!s.lead)put(parent,'p','Face the driver  ·  Join as escort','remember');
   if(s.elapsed!=null){
@@ -715,12 +788,25 @@ function renderDetails(s){
     line(b,'Assigned plate',s.vehicle?.plate||'• 46');
     put(b,'p',phase==='identified'?'Box returned. Left door dent on file. Sign beside the empty car when you’re ready.':'Look for plate ending 46. Keep the car empty.','strong');
   }
-  if(s.order===1 && (phase==='search'||phase==='identified')){
+  if(s.sighting){
+    const paper=put(details,'section','','docket');
+    put(paper,'div','Airport overflow  /  #'+s.object,'kicker');
+    const file=put(paper,'div','','line');
+    put(file,'b','Mari’s file · Dominator');
+    put(file,'strong',s.vehicle?.plate||'Ends in 27','plate');
+    const cards=put(details,'div','','checks');
+    for(const [place,digits,result] of [['Painted plane','72',s.cleared?'Cleared':''],['Rear lot','27',s.pinned?'Called by '+s.sighting.caller:s.sighting.reported?'Driver on site':'']]){
+      const card=put(cards,'div','',result?'done':'');
+      put(card,'small',place);
+      put(card,'strong','• '+digits);
+      if(result)put(card,'small',result);
+    }
+  }else if(s.order===1 && (phase==='search'||phase==='identified')){
     const b=block('Case file  /  Assigned #'+s.object);
     const pair=put(b,'div','','line');
     put(pair,'span',s.vehicle?'Assigned plate':'Order ends in');put(pair,'strong',s.vehicle?.plate||'• 27','plate');
     if(s.cleared)put(b,'p','A  /  Painted plane · 72 · Cleared');
-    else if(phase==='search')put(b,'p','A  /  Painted plane · Check the sighting report');
+    else if(phase==='search')put(b,'p',s.sighting&&(s.role==='spotter'||s.sighting.solo)?'A  /  Painted plane · Plate ends 72':'A  /  Painted plane · Check the sighting report');
     put(b,'p',phase==='identified'?'B  /  Rear lot · 27 · Confirmed':'B  /  Rear lot · Read the slip beside the car');
     put(b,'p','Look for 27 on the car. Use the file if the plate is unreadable.');
     if(s.hint)put(b,'p','Mari’s tip · The plane report has the digits reversed.');
@@ -749,7 +835,7 @@ const areaButtons=()=>[routes,cases,details,controls,backlinks].flatMap(area=>ar
 function switchPage(s){
   const v=s.yard||s.sunday;
   return [s.phase,s.page,s.order,s.transfer?.name,s.number,v?.step,v?.book,v?.job,v?.method,v?.client,v?.leg,
-    permitted(s,'yName'),permitted(s,'yVoid'),v?.project,v?.compare].join('|');
+    v?.starling?.stage,v?.starling?.id,v?.pier?.stage,v?.pier?.id,permitted(s,'yName'),permitted(s,'yVoid'),v?.project,v?.compare].join('|');
 }
 function pressButton(area,a,s,style,label){
   const displayed=label??(s.yard||s.sunday?a.label.replace(/\$(\d{4,})(?![\d,])/g,(_,n)=>cash(n)):a.label);
@@ -758,6 +844,7 @@ function pressButton(area,a,s,style,label){
   let timer,armed=false;
   btn.onclick=()=>{
     if(!shown||s.stamp!==state?.stamp||waiting)return;
+    if(a.id==='keepPin'){close();return;}
     const confirm=s.sunday?.step==='invite'?null:retries[a.id];
     if(confirm&&!armed){
       armed=true;btn.textContent=confirm;btn.classList.toggle('armed',true);
@@ -789,6 +876,7 @@ function dispatchMenu(s,items){
       board.classList.toggle('choosing',!cases.hidden);
       picker.textContent=cases.hidden?'Calls ▾':'Calls ▴';
       picker.setAttribute('aria-expanded',String(!cases.hidden));
+      if(!cases.hidden)cases.querySelector('button')?.focus({preventScroll:true});
       $('scroll').scrollTop=0;
     };
     const number=a=>a.id==='other'&&s.order===1?2:choices[a.id];
@@ -815,6 +903,17 @@ function officeButtons(s,items){
   const exit=take(a=>['yExit','yList','sunExit','sunLobby','sunReturn','yHome'].includes(a.id));
   const leaving=take(a=>['yCancel','yStopPlan','yDecline','yVoid','sunPause'].includes(a.id));
   const aux=take(a=>['yRoster','yRetract','sunSwap','sunBack','sunMode'].includes(a.id));
+  if(s.yard?.starling?.stage==='choice'){
+    const votes=take(a=>a.id==='yHold'||a.id==='yCross');
+    if(votes.length){
+      const pair=put(controls,'div','','action-group night-votes');
+      for(const id of ['yHold','yCross']){
+        const vote=votes.find(a=>a.id===id);
+        if(vote)pressButton(pair,vote,s,'normal');
+        else put(pair,'span',id==='yHold'?'Your call · Hold':'Your call · Move','night-picked');
+      }
+    }
+  }
   const payOrder=['yLess','yMore','yZero','yHalf','yRest'];
   const edits=take(a=>payOrder.includes(a.id)).sort((a,b)=>payOrder.indexOf(a.id)-payOrder.indexOf(b.id));
   const invites=take(a=>a.id.startsWith('yHelp_'));
@@ -837,7 +936,7 @@ function buttons(s,prior){
   if(s.phase==='board'&&!s.page)items.sort((a,b)=>Number(b.style==='primary')-Number(a.style==='primary'));
   if(s.phase==='survey'&&s.order>=4)items.sort((a,b)=>Number(b.style==='primary')-Number(a.style==='primary'));
   const cancelIndex=items.findIndex(a=>a.id==='cancel');
-  if((!s.transfer||s.bay)&&(s.target||s.bay||s.parked||s.turn)&&!['radio','relay','predict'].includes(s.phase))items.splice(cancelIndex<0?items.length:cancelIndex,0,{id:'gps',label:'Replace my GPS pin'});
+  if((!s.transfer||s.bay)&&(s.target||s.bay||s.parked||s.turn)&&!['radio','relay','predict'].includes(s.phase))items.splice(cancelIndex<0?items.length:cancelIndex,0,{id:'gps',label:'Use work GPS'},...(s.keptPin?[{id:'keepPin',label:'Keep my pin'}]:[]));
   const page=switchPage(s);
   const newKey=JSON.stringify([s.stamp,page,items]);
   if(menuKey===newKey){
@@ -854,6 +953,10 @@ function buttons(s,prior){
   const same=menuKey!==''&&page===prior.page,keepOpen=same&&!cases.hidden;
   const {focused,top}=prior;
   menuKey=newKey;lastPage=page;
+  const scroll=$('scroll');
+  if(s.yard?.starling){
+    if(controls.parentElement===scroll)scroll.after(controls);
+  }else if(controls.parentElement!==scroll)scroll.append(controls);
   for(const area of actionAreas)area.replaceChildren();
   routes.hidden=!onDesk(s);cases.hidden=backlinks.hidden=true;board.classList.toggle('choosing',false);
   if(onDesk(s))items=dispatchMenu(s,items);
@@ -864,19 +967,172 @@ function buttons(s,prior){
   if(next)next.focus({preventScroll:true});
   $('scroll').scrollTop=same?top:0;
 }
+const evidence=$('evidence'),suggest=$('suggest'),putAway=$('put-away');
+let viewing=null;
+const choice=$('directions'),keep=$('keep'),work=$('work'),file=$('file');
+let offeredRoute=null;
+function directionsFor(s){
+  if(!s?.sighting?.caller||s.phase!=='search'||s.role!=='driver'||!s.pinned||!s.keptPin||s.sighting.solo)return false;
+  return s.stamp!==offeredRoute;
+}
+function showDirections(s){
+  offeredRoute=s.stamp;viewing={route:true,stamp:s.stamp};
+  choice.hidden=false;board.hidden=true;hud.hidden=true;work.disabled=false;keep.focus();
+}
+keep.onclick=close;
+file.onclick=()=>{endView();shown=true;menuKey='';render();$('exit').focus();};
+work.onclick=async()=>{
+  if(!viewing?.route||work.disabled)return;
+  work.disabled=true;
+  const ref=viewing;
+  try{
+    const reply=await post('act',{id:'gps',stamp:ref.stamp});
+    if(viewing===ref){if(reply.ok)close();else file.click();}
+  }catch{if(viewing===ref)file.click();}
+};
+function endView(){
+  viewing=null;evidence.hidden=true;choice.hidden=true;
+}
+function showReport(m){
+  // The painted-plane report is a file, never a claimed live plate read.
+  viewing=m;
+  board.hidden=true;hud.hidden=true;evidence.hidden=false;
+  $('live-plate').textContent=m.car?(m.reading?'Car beside you · '+m.reading:'Current plate unreadable'):'';
+  $('comparison').textContent='Plane sighting ruled out. Try the back row.';
+  suggest.disabled=false;putAway.focus();
+}
+putAway.onclick=close;
+suggest.onclick=async()=>{
+  if(!viewing||suggest.disabled)return;
+  const ref=viewing;
+  suggest.disabled=true;
+  try{
+    const reply=await post('act',{id:'pin',stamp:ref.stamp});
+    if(!reply.ok&&viewing===ref)$('comparison').textContent='The call changed. Put this report away.';
+  }catch{
+    if(viewing===ref)$('comparison').textContent='No confirmation. Check dispatch before retrying.';
+  }
+};
+function reportKey(e){
+  if(e.key==='Escape'){e.preventDefault();close();}
+  else if(['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Tab'].includes(e.key)){
+    e.preventDefault();
+    const options=(viewing.route?[keep,work,file]:[putAway,suggest]).filter(el=>!el.disabled);
+    const backward=e.shiftKey||e.key==='ArrowUp'||e.key==='ArrowLeft';
+    options[(options.indexOf(document.activeElement)+(backward?-1:1)+options.length)%options.length].focus();
+  }
+}
+// Use the current private snapshot. Opening the file is always a local choice.
+// Use the server's per-player instruction. Only the clue needed in this
+// phase travels with it. Comparisons and confirmations stay in the file.
+function jobCue(s){
+  const t=s.runSheet;
+  const safe=['review','clearing','filing'].includes(s.phase);
+  let task=s.objective?.replace(/^(Driver|Spotter)\s*[•·]\s*/i,'');
+  let fact='';
+  if(safe)task=task||fieldCue(s);
+  else if(s.phase==='favor'){
+    fact=s.box?'Box returned':s.dent?'Dent recorded':'Lunch box';
+    if(!task)task=s.box?'Log the old damage':s.dent?'Return the box':'Read the two notes beside the car';
+  }else if(s.phase==='evidence')fact=[s.registration,s.issued,s.plateBy?'Red checked':'',s.paymentBy?'Blue checked':''].filter(Boolean).join(' · ');
+  else if(t&&s.phase==='watch'&&t.chosen)fact=[t.chosen==='A'?t.a:t.b,t.distance!=null?t.distance+' m':'',t.remaining!=null?time(t.remaining):''].filter(Boolean).join(' · ');
+  else if(t&&['predict','radio','relay'].includes(s.phase))fact=t.clue||t.first;
+  else if(s.valet&&['search','concierge','roster','exitplan'].includes(s.phase)){
+    const v=s.valet;fact=[v.hotel,v.time,s.phase==='search'?v.note:v.guest].filter(Boolean).join(' · ');
+  }else if(s.night&&['nightdesk','address','seal','approach','signal','nightback'].includes(s.phase))fact=s.night.line;
+  else if(s.phase==='returning'&&s.hold>0)fact='Parked · '+Math.max(0,4-s.hold)+'s left';
+  else if(s.phase==='returning'&&s.rush&&s.elapsed!=null)fact='Rush · '+time(Math.max(0,300-s.elapsed));
+  else if(s.phase==='returned'&&s.together&&s.clear<3)fact='Stay clear · '+Math.max(0,3-s.clear)+'s left';
+  if(!task&&!fact)return false;
+  hud.classList.toggle('road-trip',false);hud.classList.toggle('single-cue',true);
+  const role=s.role==='driver'?'Driver':s.role==='spotter'?'Spotter':s.role;
+  const head=['00'+s.order,s.walk?'On foot only':'',role,s.keptPin?'Personal pin':''].filter(Boolean);
+  put(hud,'span',head.join(' · '),'cue-name');
+  if(task)put(hud,'strong',task,'cue-action');
+  if(fact&&fact!==task)put(hud,'span',fact,'clue');
+  return true;
+}
+function fieldCue(s){
+  const spot=s.role==='spotter',solo=s.sighting?.solo,reported=s.sighting?.reported;
+  const offers=id=>list(s.actions).some(a=>a.id===id);
+  const target=(verb,text)=>s.inReach===verb && offers(verb) && s.keyHint?s.keyHint+' · '+text:text;
+  if(s.phase==='review'||s.phase==='clearing')return s.objective;
+  if(s.phase==='filing')return 'Filing slip · Wait for confirmation';
+  if(s.phase==='search'&&s.sighting){
+    if(s.pinned)return spot&&!solo?'Back row suggested · Meet at red':target('inspect',s.sighting.caller&&!s.inReach?'Back row suggested · Head to red':'Check the car at red');
+    if(reported)return spot?target('pin','Plate received · Confirm at blue'):'Plate sent · Stay beside the car';
+    if(s.inReach==='comparePlate')return 'Check plate';
+    if(spot&&!solo)return s.cleared?target('pin','Plane cleared · Call the rear lot'):'Check the report at blue';
+    if(solo)return target('inspect','Match the car at red');
+    return target('radioPlate','Radio the plate at red on foot');
+  }
+  if(s.phase==='identified')return spot?'Match confirmed · Meet at blue':target('pickup','Check the dent and sign at the car');
+  if(s.phase==='returning'){
+    if(/wrong car/i.test(s.objective||''))return s.objective;
+    if(spot)return offers('intakedesk')?target('intakedesk','Check in on foot at blue'):'Checked in · Wait at blue';
+    if(s.hold>0)return 'Stay parked at blue · '+Math.max(0,4-s.hold)+'s';
+    return s.turn?'Follow the bend to blue':'Drive alone · Park at blue for 4s';
+  }
+  if(s.phase==='returned'){
+    if(!s.together)return s.nearby?'Wait for your partner by the car':'Step out and stay near the car';
+    if(s.clear>=3)return offers('release')?'Release the empty car':'Crew clear · Wait for the host';
+    return 'Stay by the empty car · '+Math.max(0,3-(s.clear||0))+'s';
+  }
+  return s.objective;
+}
+function compactCue(s){
+  // Rich contact sheets, history and further instructions stay in the board.
+  const transit=s.transfer;
+  let name=transit?'Transfer':s.role==='spotter'?'Spotter':'Driver';
+  let action=s.objective;
+  if(transit){
+    const where=s.fuelStop?transit.service?.name:transit.name;
+    if(s.work)name='Roadside help'+(Number.isInteger(s.vehicle?.tank)?' · Fuel '+s.vehicle.tank+'%':'');
+    else if(s.phase==='returned')name='Handoff';
+    else if(s.phase==='returning')name=(s.fuelStop?'Fuel stop · ':'')+where+(s.distance!=null?' · '+metresText(s.distance):'');
+    else if(s.phase==='boarding')name='Pickup'+(s.vehicle?.plate?' · '+s.vehicle.plate:'');
+    if(s.duration)action+=' · '+(s.work?'Service · ':'')+Math.max(0,s.duration-(s.hold||0))+'s';
+    else if(s.phase==='returning'&&s.elapsed!=null&&s.elapsed<=300)action+=' · Rush '+time(300-s.elapsed);
+  }else{
+    action=fieldCue(s);
+    if(s.phase==='returning'&&s.elapsed!=null&&s.rush)name+=' · Rush '+time(Math.max(0,300-s.elapsed));
+  }
+  if(s.keptPin)name+=' · Personal pin';
+  if(!action){hud.hidden=true;return;}
+  const plate=s.inReach==='comparePlate'&&s.sighting&&!s.pinned;
+  hud.classList.toggle('by-plate',!!(plate&&s.pinAnchor));
+  if(plate&&s.pinAnchor){
+    hud.style.left=s.pinAnchor.x*100+'%';
+    hud.style.top=s.pinAnchor.y*100+'%';
+  }else{hud.style.left='';hud.style.top='';}
+  if(plate&&s.keyHint)put(hud,'span',s.keyHint,'hint-key');
+  if(!plate&&(transit||name.includes('Rush')||(s.keptPin&&s.phase!=='search')))put(hud,'span',name,'cue-name');
+  put(hud,'strong',action,'cue-action');
+}
 function render(){
+  if(viewing)return;
   board.hidden=!shown;
-  hud.hidden=shown || !state || ['board','complete'].includes(state.phase);
+  hud.hidden=shown || !state || state.covered || ['board','complete'].includes(state.phase);
   if(!state){details.replaceChildren();put(details,'p','Checking the dispatch desk…');return;}
   const s=state;
   if(!hud.hidden){
     hud.replaceChildren();
-    hud.classList.toggle('road-trip',!!s.transfer);
+    hud.classList.toggle('by-plate',false);
+    hud.style.left='';hud.style.top='';
+    if(!s.transfer&&!s.yard&&!s.sunday&&s.order>=2&&s.order<=6&&jobCue(s))return;
+    const compact=(s.order===1&&!s.transfer&&!s.yard&&!s.sunday)
+      || (s.transfer&&['returning','returned','boarding','filing','review','clearing'].includes(s.phase));
+    hud.classList.toggle('single-cue',!!compact);
+    hud.classList.toggle('road-trip',!!s.transfer&&!compact);
+    if(compact){compactCue(s);return;}
     if(s.transfer){roadCard(hud,s);return;}
     const h=put(hud,'div','', 'hudhead');
     put(h,'span','Suncoast  /  00'+(s.order||1));put(h,'b',s.role||'Crew');
     put(hud,'div',s.objective,'strong');
-    if(s.vehicle && !s.runSheet)put(hud,'p',s.vehicle.plate+(s.vehicle.before!=null?'  ·  Pickup '+s.vehicle.before+'%':''),'remember');
+    if(s.sighting){
+      if(s.role==='spotter'||s.sighting.solo)put(hud,'p','File 27   /   Plane 72   /   Rear lot 27','remember');
+      if(s.cleared)put(hud,'p','Painted plane · 72 cleared');
+    }else if(s.vehicle && !s.runSheet)put(hud,'p',s.vehicle.plate+(s.vehicle.before!=null?'  ·  Pickup '+s.vehicle.before+'%':''),'remember');
     if(s.walk)put(hud,'p','Walk-through · On foot only','remember');
     if(s.night)put(hud,'p',s.night.line,'nightClue');
     if(s.valet)put(hud,'p',s.valet.hotel+' · '+s.valet.time+' · '+(s.valet.note||s.valet.gate||s.valet.guest));
@@ -886,10 +1142,12 @@ function render(){
     if(s.elapsed!=null)put(hud,'p',clockText(s)+(s.route?'  ·  '+s.route:''));
     if(s.hold || s.clear){const bar=put(hud,'progress');bar.max=s.hold?4:3;bar.value=s.hold||s.clear;}
     if(s.last && s.last!==s.objective)put(hud,'p',s.last);
-    put(hud,'p','F3  /  Suncoast Recovery');
+    // The file and controls stay in the requested board.
   }
   if(shown){
     board.className=s.yard?'office '+s.yard.step:s.sunday?'sunday '+s.sunday.step:onDesk(s)?'home':'field';
+    board.classList.toggle('story-desk',!!(onDesk(s)&&!s.transfer));
+    board.classList.toggle('coupe',s.order===1||s.order===2);
     if(onDesk(s)&&!cases.hidden)board.classList.toggle('choosing',true);
     const prior={page:lastPage,focused:document.activeElement?.actionKey,top:$('scroll').scrollTop};
     renderDetails(s);buttons(s,prior);
@@ -898,13 +1156,17 @@ function render(){
 window.addEventListener('message',({data:m})=>{
   if(!m || typeof m!=='object')return;
   try{
-    if(m.type==='close'){shown=false;menuKey='';resumeSelection=null;$('notice').hidden=true;}
+    if(m.type==='report'){showReport(m);return;}
+    if(m.type==='open'||m.type==='close')endView();
+    if(m.type==='state'&&viewing?.route&&m.data?.stamp!==viewing.stamp){endView();shown=false;close();}
+    if(m.type==='open'&&directionsFor(m.data)){state=m.data;showDirections(state);return;}
+    if(m.type==='close'){document.activeElement?.blur?.();shown=false;menuKey='';resumeSelection=null;$('notice').hidden=true;}
     else if(m.type==='notice'){alertLine(m.line,m.ok);return;}
     else if(m.type==='open'){shown=true;menuKey='';resumeSelection=null;$('scroll').scrollTop=0;$('notice').hidden=true;state=m.data||state;}
     else if(m.type==='state' && m.data)state=m.data;
     else return;
     render();
-  }catch{alertLine('Unable to read the board. Close it and use F3 actions.');}
+  }catch{alertLine('Close the board and reopen Suncoast from the Vice Life menu.');}
 });
 function step(key){
   const all=[...areaButtons(),$('refresh'),$('exit')];
@@ -927,6 +1189,7 @@ function step(key){
   (best||all[(all.indexOf(current)+(backward?-1:1)+all.length)%all.length]).focus();
 }
 window.addEventListener('keydown',e=>{
+  if(viewing){reportKey(e);return;}
   if(!shown)return;
   if(e.key==='Escape'){
     e.preventDefault();
@@ -936,3 +1199,50 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();step(e.key);
   }
 });
+
+// Native FasterMP navigation is active only on an open interactive surface.
+if(typeof window.SixMPad?.bind==='function'){
+  // :focus-visible can remain off after a mouse click when a pad takes over.
+  const ring=document.createElement('style');
+  ring.textContent='html[data-sixm-input="pad"] :is(button,select,input,textarea):focus{outline:3px solid #ffc371!important;outline-offset:-3px}';
+  document.head.append(ring);
+  const visible=b=>b&&!b.disabled&&!b.closest('[hidden],[inert]')&&b.getClientRects().length;
+  const connect=(root,back,preferred,order,custom)=>{
+    const label=root.querySelector('.foot > span:last-child,footer > span:last-child');
+    const initial=label?.textContent;
+    const reset=()=>{if(label)label.textContent=initial;};
+    if(label)for(const key of ['pointerdown','keydown'])window.addEventListener(key,reset,true);
+    window.SixMPad.bind(root,{back,preferred,handle(action,active,source){
+      if(label)label.textContent=source==='keyboard'?initial:'Back · Close';
+      if(action==='back')return false;
+      if(!['accept','down','up','left','right'].includes(action))return false;
+      if(custom?.(action,active))return true;
+      const items=(order?order():[...root.querySelectorAll('button,input,select,textarea')]).filter(visible);
+      const i=items.indexOf(active);
+      // A disappearing row must never turn the next press into a purchase
+      // or an invitation to a different player. Restore focus first.
+      if(i<0){
+        const first=preferred();
+        if(items.includes(first))first.focus();
+        else items[0]?.focus();
+        return true;
+      }
+      if(action==='down'||action==='up'){
+        const next=items[(i+items.length+(action==='down'?1:-1))%items.length];
+        next.focus();next.scrollIntoView({block:'nearest',inline:'nearest'});
+        return true;
+      }
+      return false;
+    }});
+  };
+
+    connect(board,()=>{
+      if(!cases.hidden){
+        const picker=routes.querySelector('button.picker');
+        if(picker){picker.click();picker.focus();return;}
+      }
+      close();
+    },()=>$('exit'));
+    connect(evidence,close,()=>putAway);
+    connect(choice,close,()=>keep);
+}

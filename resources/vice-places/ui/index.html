@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="evening.css"><title>The Second Sunset</title></head>
+<link rel="stylesheet" href="evening.css"><title>The Second Sunset</title><link rel="stylesheet" href="porch.css"><link rel="stylesheet" href="corner.css"><link rel="stylesheet" href="bell.css"><link rel="stylesheet" href="mat.css"><link rel="stylesheet" href="blue.css"></head>
 <body hidden><main id="card" aria-labelledby="title">
 <header><div class="brand"><svg width="40" height="34" viewBox="0 0 48 40" aria-hidden="true">
 <path fill="#ffa052" d="M2 22a21 21 0 0 1 42 0Z"/><path stroke="#ff8669" stroke-width="4" d="M0 27h43M5 33h33M13 39h16"/>
@@ -35,7 +35,7 @@
 </svg>
 </template>
 <template id="harbor">
-<svg class="harbor" viewBox="0 0 480 145" role="img" aria-label="A striped orange sunset above the public pier">
+<svg class="harbor" preserveAspectRatio="xMidYMid slice" viewBox="0 0 480 145" role="img" aria-label="A striped orange sunset above the public pier">
 <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#453269"/><stop offset="1" stop-color="#e57a88"/></linearGradient>
 <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#27687e"/><stop offset="1" stop-color="#251f47"/></linearGradient>
 <clipPath id="sun"><circle cx="296" cy="78" r="55"/></clipPath>
@@ -52,4 +52,254 @@
 <path fill="none" stroke="#5fb5b7" stroke-width="2" d="M157 121h32m-17 8h45m-152 5h88m208-27h40m-68 17h65m-21 9h58"/>
 <g fill="#211b39"><use href="#palm" transform="translate(42 49) rotate(8)"/><use href="#palm" transform="translate(88 68) scale(.69)"/><use href="#palm" transform="translate(459 51) rotate(-8) scale(.75)"/>
 <path d="M0 98h216v9H0zm10 8h6v38h-6zm57 0h5v33h-5zm58 0h6v29h-6zm57 0h5v23h-5zM0 79h207v3H0zM65 73h4v28h-4zm58 0h4v28h-4zm60 0h4v28h-4z"/></g>
-</svg></template><script src="evening.js"></script></body></html>
+</svg></template><script src="evening.js"></script><aside id="sundial-visit" aria-label="Sundial visit" aria-live="polite" hidden>
+  <div class="sd-brand"><span>☼ &nbsp; SUNDIAL</span><span id="sd-badge"></span></div>
+  <div class="sd-title" id="sd-title"></div>
+  <svg id="sd-scene" viewBox="0 0 340 116" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="sd-sky" x2="0" y2="1"><stop stop-color="#68488a"/><stop offset=".64" stop-color="#ff9968"/><stop offset="1" stop-color="#ffd178"/></linearGradient>
+      <radialGradient id="sd-halo"><stop stop-color="#ffe795" stop-opacity=".74"/><stop offset="1" stop-color="#ff9b43" stop-opacity="0"/></radialGradient>
+      <pattern id="sd-rug" width="18" height="8" patternUnits="userSpaceOnUse"><path d="M0 4L9 0l9 4-9 4Z" fill="none" stroke="#e99a7a" stroke-width="1.2"/></pattern>
+    </defs>
+    <rect width="340" height="116" fill="#433051"/>
+    <path d="M0 0h92v94H0z" fill="#593f60"/>
+    <rect width="87" height="62" x="9" y="8" fill="url(#sd-sky)" stroke="#f5bb8c" stroke-width="3"/>
+    <circle cx="66" cy="42" r="14" fill="#ffe58f"/>
+    <path d="M10 64h12V53h9v7h13v-9h10v9h9v-4h13V45h9v14h10v10H10z" fill="#61426a"/>
+    <path d="M31 69q3-18-6-38l-10 9q1-8 7-11l-11-1q6-6 14-2l-2-9q6 2 6 9 10-6 17 4l-15-1q10 5 9 13l-12-10q8 18 8 37M51 9h3v60h-3z" fill="#2a243f"/>
+    <path d="M0 0h17l-2 49 7 32H0zM104 0H85l5 49-7 32h21z" fill="#197977"/>
+    <path d="M0 94h340v22H0z" fill="#241e36"/><path d="M0 92h340" stroke="#a3716b" stroke-width="3"/>
+    <path d="M75 103h184l23 12H52z" fill="url(#sd-rug)"/>
+    <rect x="149" y="10" width="47" height="25" rx="1" fill="#372743" stroke="#d29271" stroke-width="3"/>
+    <path d="M152 31l14-12 8 7 6-4 12 9" fill="#6caba0"/><circle cx="183" cy="17" r="4" fill="#ffd477"/>
+    <path d="M98 99V72h141v27" stroke="#160f28" stroke-width="7"/>
+    <rect x="99" y="46" width="140" height="45" rx="14" fill="#298783"/>
+    <rect x="107" y="51" width="123" height="25" rx="8" fill="#3d9b91"/>
+    <path d="M169 51v24" stroke="#257274" stroke-width="2"/>
+    <rect x="105" y="73" width="124" height="16" rx="5" fill="#65b6a0"/>
+    <rect x="92" y="69" width="153" height="26" rx="7" fill="#1d676c"/>
+    <rect x="108" y="73" width="121" height="11" rx="4" fill="#76c5ad"/>
+    <rect x="117" y="53" width="19" height="19" rx="3" fill="#ff946b" transform="rotate(-15 127 63)"/>
+    <path d="M210 51l13 10-11 12-14-10z" fill="#ffd17b"/>
+    <path d="M28 75v24m33-24v24m217-19v21m38-21v21m-67-16v17m17-17v17" stroke="#936059" stroke-width="5"/>
+    <path d="M19 75h51m198 5h59m-84 5h29" stroke="#f0a36d" stroke-width="6"/>
+    <g transform="translate(-172 -3) scale(1 .81)">
+    <path d="M293 36l-10-16 12 8-1-14 7 12 12-8-9 18" fill="#75c1a1"/>
+    <rect x="288" y="31" width="19" height="23" rx="9" fill="#d48850"/>
+    <path d="M290 37l13 11m-8-15 10 9m-14 5 13-11m-8 15 9-9" stroke="#ffd27a" fill="none"/>
+    <path d="M282 55h35" stroke="#ae6f61" stroke-width="4"/>
+    </g>
+    <g id="sd-sample" visibility="hidden">
+  <path d="M-40 -6Q0 9 40 -6" stroke="#1b2c37" stroke-width="2" fill="none"/>
+  <g fill="url(#sd-halo)"><circle cx="-34" cy="0" r="18"/><circle cy="5" r="22"/><circle cx="34" r="18"/></g>
+  <g fill="#fff3ab" stroke="#fc9f48" stroke-width="1">
+    <circle cx="-34" r="3"/><circle cx="-17" cy="4" r="3"/><circle cy="5" r="3"/>
+    <circle cx="17" cy="4" r="3"/><circle cx="34" r="3"/>
+  </g>
+</g>
+<g id="sd-lamp">
+      <circle cy="-23" r="43" fill="url(#sd-halo)"/>
+      <path d="M0-20V-3m-8 1H8" stroke="#ffce79" stroke-width="4" stroke-linecap="round"/>
+      <path d="M-10-32H10L16-16H-16z" fill="#ffca61"/>
+      <path d="M-5-32H5L8-16H-8z" fill="#ffe390"/>
+      <ellipse cy="-16" rx="16" ry="2.4" fill="#fff0c3"/>
+    </g>
+  </svg>
+  <div id="sd-caption"></div>
+  <div id="sd-choices"></div>
+  <div id="sd-footer"></div>
+</aside>
+<script src="porch.js"></script><aside id="corner-pie" hidden aria-label="Rosa’s practice supper" aria-live="polite">
+  <div class="cr-checks"></div>
+  <div class="cr-top">
+    <div class="cr-logo">Rosa’s</div>
+    <div><div class="cr-caps" id="cr-title"></div><div id="cr-role"></div></div>
+  </div>
+  <div class="cr-paper">
+    <div class="cr-rule"><span id="cr-step"></span><span id="cr-oven"></span></div>
+    <div id="cr-tray" hidden></div>
+    <div id="cr-notes"></div>
+    <div id="cr-line"></div>
+    <div id="cr-hint"></div>
+  </div>
+  <div class="cr-bottom"><span id="cr-total"></span><span id="cr-id"></span></div>
+</aside>
+<script src="corner.js"></script><aside id="bell-book" aria-live="polite" aria-label="Gus’s fishing book" hidden>
+  <div class="bg-top"><div class="bg-brand">Past the bell</div><div id="bg-role"></div></div>
+  <svg viewBox="0 0 360 92" role="img" aria-label="Bell over the water" class="bg-water">
+    <defs>
+      <linearGradient id="bg-dusk" x2="0" y2="1"><stop stop-color="#d57870"/><stop offset="1" stop-color="#ffca81"/></linearGradient>
+      <linearGradient id="bg-dawn" x2="0" y2="1"><stop stop-color="#629ea9"/><stop offset="1" stop-color="#ffe9ac"/></linearGradient>
+      <path id="bg-gull" d="M0 1q6-2 10 3 4-7 10-6" stroke="#224653" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+    </defs>
+    <path d="M0 0h360v56H0z" fill="url(#bg-dusk)" class="bg-sky"/>
+    <circle cx="242" cy="42" r="28" fill="#ffe9a7"/>
+    <path d="M10 20h82m-25 5h49m155 0h76m-60-6h39m-151 8h25" stroke="#ffefc6" stroke-width="2" stroke-linecap="round" opacity=".65"/>
+    <use href="#bg-gull" x="147" y="17"/><use href="#bg-gull" x="176" y="11"/><use href="#bg-gull" x="163" y="31"/>
+    <path d="M0 46l60-3 25 6 43-7 22 4 20-1 16 4 30 2 30-1 27 2 35-12 52-1v24H0Z" fill="#516973"/>
+    <path d="M0 53h360v39H0z" fill="#287880"/>
+    <path d="M204 55h76l-23 4 16 2-40 3 21 3-32 3 18-6-27-2 19-4Z" fill="#ffd98d"/>
+    <path d="M5 65h54m-39 7h67m-83 9h45m72-20h55m-29 8h44m95-10h48m-22 9h46m-95 14h63m-228 2h52" stroke="#85c7b4" stroke-width="2" stroke-linecap="round"/>
+    <g fill="#123b47" class="bg-pier">
+      <path d="M0 40h125v7H0zM21 39h7v39h-7zM82 37h8v31h-8zM110 36h7v28h-7zM86 8h5v34h-5zM85 8h31v4H85zM0 30h88v3H0z"/>
+      <path d="M90 23l15-13M12 46l15 15 17-15m28 0 14 12 13-12" fill="none" stroke="#123b47" stroke-width="4"/>
+      <path d="M280 53h80v4h-80zM307 29h4v25h-4zM329 29h4v25h-4zM300 30l20-13 20 13z"/>
+    </g>
+    <g class="bg-boat" fill="#153d46">
+      <path d="M0 47h124v6H0zM78 8h6v41h-6zM78 8h38v5H78zM38 64h94l-18 12H50zM59 61h31v5H59zM70 39h4v24h-4zM59 39h30v4H59z"/>
+      <path d="M49 68h68" stroke="#ffae6c" stroke-width="3"/>
+    </g>
+    <path d="M106 11v7" stroke="#11383d" stroke-width="2"/><circle cx="106" cy="33" r="3" fill="#693028"/>
+    <path d="M96 32c7-6 0-15 10-15s3 9 10 15z" fill="#be4737" stroke="#702f32" stroke-width="1.5"/>
+    <g fill="none" stroke="#ffe7b2" stroke-width="1.6" class="bg-rings"><ellipse cx="178" cy="79" rx="14" ry="3.3"/><ellipse cx="201" cy="70" rx="9" ry="2.6"/><ellipse cx="220" cy="81" rx="11" ry="3.1"/></g>
+    <g class="bg-fish">
+      <path d="M154 57l-29-17 6 18-6 19 29-14q29 25 74-1-23-28-74-5Z" fill="#fdd897" stroke="#173747" stroke-width="2"/>
+      <path d="M163 52q17-19 30-8l-5 3m-22 20 1 10 20-5" fill="#e77c46"/>
+      <circle cx="212" cy="57" r="3" fill="#163841"/>
+      <g fill="#163841" class="bg-dots"><circle cx="165" cy="60" r="4"/><circle cx="179" cy="55" r="4"/><circle cx="193" cy="62" r="4"/></g>
+    </g>
+  </svg>
+  <div class="bg-paper">
+    <div class="bg-row"><span id="bg-place"></span><span id="bg-id"></span></div>
+    <div id="bg-caption"></div>
+    <div id="bg-spots"></div>
+    <div id="bg-pull"></div>
+    <div id="bg-meter"></div>
+    <div id="bg-line"></div>
+    <div id="bg-actions"></div>
+  </div>
+  <div class="bg-row bg-end"><span id="bg-status"></span><span>Practice only</span></div>
+</aside>
+<script src="bell.js"></script><aside id="pm-card" hidden aria-live="polite">
+  <div class="pm-top"><strong>Porchlight</strong><span id="pm-id"></span></div>
+  <svg viewBox="0 0 360 131" role="img" aria-label="Pockets, a sandy dog with one ear up, at the welcome mat">
+    <rect width="360" height="131" fill="var(--wall)"/>
+    <path d="M0 0h92v84H0" fill="var(--sky)"/>
+    <circle cx="38" cy="27" r="16" fill="#fff2ad" class="pm-sun"/>
+    <path d="M0 46Q25 32 57 49T94 40V84H0" fill="var(--leaves)"/>
+    <g class="pm-rain" stroke="#d8f6fb" stroke-width="2"><path d="m14 7-6 13m21-6-8 17m27-25-5 13m17 6-8 17m25-32-7 14m-32 9-5 12m-17-2L9 58m66-22-6 14"/></g>
+    <path d="M6 0v81m80-81v81M0 78h94" stroke="#fff3d4" stroke-width="5"/>
+    <path d="M115 0v91M264 0v91" stroke="var(--trim)" stroke-width="3"/>
+    <path d="M0 88h360v43H0" fill="var(--floor)"/>
+    <path d="M0 91h360" stroke="#483a37" stroke-width="3" opacity=".5"/>
+    <g stroke="#4c392e" stroke-width="4" stroke-linejoin="round">
+      <path d="M18 45v57m83-57v57M28 74v27m63-27v27" fill="none"/>
+      <path d="M12 48h94v13H12zM9 73h100v8H9z" fill="#c97143"/>
+    </g>
+    <g id="pm-lamp" stroke="#423633" stroke-width="3" stroke-linejoin="round">
+      <path d="M316 44v51m-14 1h28" fill="none"/><path d="M301 18h29l11 29h-51z" fill="#ffcb68"/>
+      <path d="M311 18q-10-7-6-12l8 4 3-8 4 8 8-4q2 6-7 12" fill="#377457"/>
+    </g>
+    <g id="pm-dog">
+    <path d="M243 111h-118l-17 14h148z" fill="#ce6046"/>
+    <path d="M128 115h111m-118 6h125" stroke="#ffcc83" stroke-width="2"/>
+    <g stroke="#49352a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M202 108q31-12 44-28c8-4 8 17-7 25q-18 8-35 11" fill="#de8f46"/>
+      <path d="M163 63q-9 11-10 26c-20 14-8 28 7 24h51c15 0 12-19 1-22l-10-29" fill="#db914c"/>
+      <path d="M166 79q0 16 13 26l6 8 10-15 6-20" fill="#fff0cb" stroke="none"/>
+      <path d="M165 90v14q-14 9-1 12h10l1-15m25-10 1 13q14 9 0 12h-9l-2-15" fill="#edb365"/>
+      <path d="M152 61q20 16 54 0l-2 14q-22 9-50 0z" fill="#246c75"/>
+      <circle cx="182" cy="79" r="6" fill="#ffc94b"/>
+      <path d="M154 47Q134 1 151 6q18 6 24 23" fill="#c7763b"/>
+      <path d="M149 45c2-29 53-35 63-5q8 37-34 31-37-1-29-26" fill="#f2b867"/>
+      <path d="M196 25q27 2 29 19c-10 26-18 14-23-2" fill="#bd6137"/>
+      <path d="M174 42q-28 15-9 25c16 8 38-4 28-14l-11-10" fill="#fff0cb" stroke="none"/>
+      <path d="M173 52q6-4 12 0l-6 5z" fill="#302926"/>
+      <path d="M179 56v3m-7 1q4 5 7-1 4 6 9 1" fill="none" stroke-width="2"/>
+    </g>
+    <g fill="#382d28"><ellipse cx="164" cy="42" rx="3" ry="4"/><ellipse cx="193" cy="42" rx="3" ry="4"/></g>
+    </g>
+    <g fill="#3983b2" stroke="#203b50" stroke-width="2.5" stroke-linejoin="round">
+      <g class="pm-shoe">
+        <path d="M73 117q-3-11 12-14l12-1 4 7 16 1q7 6-2 8z"/>
+        <path d="M83 108q5-3 11-3m-17 10h29" stroke="#9bd7ee" stroke-width="2"/>
+      </g>
+      <g class="pm-pair">
+        <path d="M311 115q3-11-12-14l-12-1-4 7-16 1q-7 6 2 8z"/>
+        <path d="M301 106q-5-3-11-3m17 10h-29" stroke="#9bd7ee" stroke-width="2"/>
+      </g>
+    </g>
+  </svg>
+  <div class="pm-copy">
+    <div id="pm-where"></div>
+    <div id="pm-title"></div>
+    <div id="pm-line"></div>
+    <div id="pm-note"></div>
+    <div id="pm-choices"></div>
+  </div>
+  <div class="pm-foot"><span>Practice only</span><span>Free care</span></div>
+</aside>
+<script src="mat.js"></script><aside id="pl-blue" hidden aria-live="polite">
+  <div class="pb-mast"><strong>Porchlight</strong><span id="pb-role"></span></div>
+  <svg viewBox="0 0 356 155" role="img" aria-labelledby="pb-caption">
+    <title id="pb-caption"></title>
+    <defs>
+      <g id="pb-cat">
+        <path d="M-23 81Q-58 88-55 65Q-54 53-64 54" fill="none" stroke="#ce622d" stroke-width="10" stroke-linecap="round"/>
+        <path d="M-26 82Q-41 72-20 49L-14 34H14L21 50Q42 77 25 82Z" fill="#de7337"/>
+        <path d="M-21 51L-10 56L-24 56M-26 60L-14 65H-28M22 56L12 59L25 61" fill="#9d4326"/>
+        <path d="M-17 48L-13 80H-2L0 60L4 80H15L17 48Z" fill="#fc9c49"/>
+        <ellipse cx="-9" cy="81" rx="9" ry="4.5" fill="#e87e3b"/>
+        <ellipse cx="10" cy="81" rx="9" ry="4.5" fill="#fff9e8"/>
+        <path d="M-17 46Q0 52 17 46" fill="none" stroke="#18504d" stroke-width="5"/>
+        <path d="M-25 25L-24 1L-10 12Q0 9 11 12L25 1L24 26C37 56-37 56-25 25Z" fill="#ff9d47"/>
+        <path d="M-21 17L-21 7L-14 14M21 17L21 7L14 14" fill="#b14a33"/>
+        <path d="M-12 12L-6 21L-7 11M-3 11L0 23L4 11M8 11L7 21L13 13" fill="#b75222"/>
+        <path d="M-17 40Q-12 31 0 33Q12 31 17 40Q0 53-17 40" fill="#ffe5ae"/>
+        <g fill="#193d3e"><ellipse cx="-11" cy="29" rx="2.6" ry="3.5"/><ellipse cx="11" cy="29" rx="2.6" ry="3.5"/><path d="M-4 34H4L0 38Z"/></g>
+        <path d="M-6 39Q-3 42 0 38Q3 42 6 39M-15 35L-31 32M-15 38L-32 40M15 35L31 32M15 38L32 40" stroke="#653c2e" stroke-width="1.3" fill="none"/>
+      </g>
+      <g id="pb-sail" transform="translate(0 49) rotate(21)" stroke="#fff9dc" stroke-width="1.3" fill="#1769a0">
+        <path d="M0 0L-7 11H5Z"/><path d="M-8 12H7L4 16H-5Z"/>
+      </g>
+      <g id="pb-porch">
+        <rect width="178" height="155" fill="#9ad4ca"/>
+        <circle cx="133" cy="39" r="25" fill="#ffeb9d"/>
+        <path d="M0 72Q28 47 76 83T178 53V117H0" fill="#579a87"/>
+        <path d="M4 94V20H20V94M153 94V20H169V94" fill="#ffefd0"/>
+        <path d="M0 15H178M0 89H178" stroke="#f9d89a" stroke-width="10"/>
+        <path d="M0 0H178V13H0" fill="#23766c"/>
+        <path d="M0 106H178V155H0" fill="#2c6158"/>
+        <ellipse cx="86" cy="112" rx="52" ry="6" fill="#1c4844"/>
+        <use href="#pb-cat" x="89" y="29"/>
+        <path d="M93 108V86Q100 83 106 86L104 108Z" fill="#fff9e8"/>
+      </g>
+    </defs>
+    <g class="pb-two">
+      <use href="#pb-porch"/>
+      <use href="#pb-sail" x="89" y="29"/>
+      <g transform="translate(178 0)">
+        <rect width="178" height="155" fill="#875343"/>
+        <rect x="12" y="13" width="154" height="97" fill="#e9a96e"/>
+        <path d="M30 20V104M148 20V104" stroke="#ffe0a4" stroke-width="10"/>
+        <path d="M0 0H178V23H0" fill="#fff2cf"/>
+        <path d="M0 13H178" stroke="#cc543b" stroke-width="26" stroke-dasharray="20 20"/>
+        <path d="M0 108H178V155H0" fill="#783d30"/>
+        <use href="#pb-cat" x="89" y="29"/>
+        <circle cx="89" cy="84" r="6" fill="#ffc54f" stroke="#fff3cd" stroke-width="2"/>
+      </g>
+      <path d="M178 0V155" stroke="#fff2cf" stroke-width="4"/>
+      <text id="pb-courier" x="89" y="140"></text><text id="pb-baker" x="267" y="140"></text>
+    </g>
+    <g class="pb-one">
+      <rect width="356" height="155" fill="#f2d39c"/>
+      <path d="M0 135L356 19M0 109L356 -7M0 161L356 45" stroke="#e5bd7f" stroke-width="2"/>
+      <g transform="translate(87 7) rotate(-3 89 69)">
+        <rect x="-5" y="-5" width="188" height="153" fill="#fff7e1"/>
+        <use href="#pb-porch"/>
+        <use href="#pb-sail" class="pb-return" x="89" y="29"/>
+        <rect x="-5" y="118" width="188" height="37" fill="#fff7e1"/>
+        <text id="pb-print" x="89" y="138"></text>
+      </g>
+      <path d="M145 8L217 3" stroke="#f4bb55" opacity=".8" stroke-width="16"/>
+    </g>
+  </svg>
+  <div class="pb-copy">
+    <div id="pb-heading"></div>
+    <div id="pb-line"></div>
+    <div id="pb-note"></div>
+    <div id="pb-action"></div>
+  </div>
+  <div class="pb-foot"><span>Practice only</span><span>PL-01 · /blue</span></div>
+</aside>
+<script src="blue.js"></script></body></html>

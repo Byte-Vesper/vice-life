@@ -1,6 +1,14 @@
 -- The same filtered view drives the phone, F3, text and optional HTML card.
 -- Only a deliberate open can take focus. Incoming moves never open a screen.
 local view,mode,busy,route,phoneDraw,visiblePage
+-- Only the current phone read may repopulate a phone page. This number
+-- orders replies for presentation. It never substitutes for a move ticket.
+local handset,serial,suspended,retry=0,0,false,nil
+local pinTicket
+local function current(d)
+    if mode=="phone" then return not suspended and d and d.handset==handset end
+    return not d or d.handset==nil
+end
 local function notice(text)
     if ui and ui.notify then ui.notify(text,6500) end
 end
@@ -17,16 +25,20 @@ local function release()
         message("hide")
         if not IsNuiFocused or IsNuiFocused() then SetNuiFocus(false,false) end
     end
-    mode=nil;phoneDraw=nil;view=nil;busy=nil
+    mode=nil;phoneDraw=nil;view=nil;busy=nil;retry=nil;suspended=false;pinTicket=nil
 end
 local function read()
     busy=now()+4
-    net.emit("sunset:read",{})
+    if mode=="phone" then
+        handset+=1;serial=0;suspended=false
+        net.emit("sunset:read",{handset=handset})
+    else net.emit("sunset:read",{}) end
 end
 local function play(index,stamp)
     local a=view and view.actions[index]
     if not mode or busy or not a or stamp~=view.request_id then return false end
     busy=now()+4
+    pinTicket=if mode=="phone" and a.action=="route" then stamp else nil
     net.emit("sunset:move",{session=view.session,expected_revision=view.revision,request_id=stamp,
         action=a.action,choice=a.choice})
     return true
@@ -39,6 +51,30 @@ local function rows(v)
         put("Up · "..table.concat(v.pins," "))
     elseif v.score then put(v.title.." · "..v.score.."/30")
     else put(v.title.." · Free") end
+    if v.phase=="party" then
+        put(v.banner)
+        put(if v.pointer then v.message.." · Call "..v.pointer else v.message)
+        if not v.mine then
+            if v.notice then put(v.notice) end
+            for _,line in v.lines do put(line) end
+        end
+        local card=if v.role=="spare" or (v.role=="both" and v.ball==2) then v.spare else v.open
+        local function lineHint(line)
+            return (if card==v.open then " leaves " else " covers ")..table.concat(card[line]," ")
+        end
+        if card and not v.mine then
+            for _,line in {"left","middle","right"} do put(line..lineHint(line)) end
+        end
+        if v.mine then
+            for i,a in v.actions do
+                if a.action=="teamRoll" then put(a.label..lineHint(a.choice),i) end
+            end
+            if v.notice then put(v.notice) end
+            for _,line in v.lines do put(line) end
+        end
+        for i,a in v.actions do if a.action~="teamRoll" then put(a.label,i) end end
+        return result
+    end
     if v.number then put("Pin "..v.number.." · One Pin Club") end
     if v.headline then put("Vice City Chronicle");put(v.headline) end
     put(v.message)
@@ -54,6 +90,7 @@ local function rows(v)
     return result
 end
 local function page()
+    if SetNuiFocus and (not IsNuiReady or IsNuiReady()) then return end
     if not ui or not ui.page then return end
     local list={{id="illustrated",label="Open illustrated scorecard"},{id="read",label="Read or refresh my turn"}}
     visiblePage={}
@@ -97,7 +134,7 @@ local function open()
             release()
         end
     end
-    notice("Open F3 → Sunset Doubles or use City Guide.")
+    notice("Open Sunset Doubles in the game menu or use City Guide.")
     mode="text";read()
 end
 local function sendStatus()
@@ -112,7 +149,7 @@ register_command("sunset",function(_,args)
     elseif tonumber(word) and view and mode=="text" then
         if not play(tonumber(word),view.request_id) then sendStatus() end
     else sendStatus() end
-end,{help="Free outing · Phone or F3 for controller",usage="/sunset [status|more|number|close]"})
+end,{help="Free outing · Phone or game menu",usage="/sunset [status|more|number|close]"})
 on("menu_select",function(id)
     if id=="illustrated" then open()
     elseif id=="read" then sendStatus()
@@ -122,7 +159,11 @@ on("menu_select",function(id)
     end
 end)
 net.on("sunset:view",function(v)
-    if not mode then return end
+    if not mode or not current(v) then return end
+    if mode=="phone" then
+        if type(v.serial)~="number" or v.serial<=serial then return end
+        serial=v.serial
+    end
     if view and view.session==v.session and view.revision>v.revision then return end
     view=v;busy=nil;page()
     if mode=="phone" and phoneDraw then phoneDraw(rows(v),v.request_id)
@@ -130,13 +171,18 @@ net.on("sunset:view",function(v)
     else plain() end
 end)
 net.on("sunset:open",open)
-net.on("sunset:close",function()
+net.on("sunset:close",function(d)
+    if not current(d) then return end
     if mode=="phone" and phoneDraw then phoneDraw({{"Outing paused · Reopen on foot"}},"") end
     close()
 end)
 net.on("sunset:clear",unpin)
 net.on("sunset:route",function(pt)
-    if not mode or not map or not map.waypoint_release then return end
+    if not mode or not current(pt) or not map or not map.waypoint_release then return end
+    if mode=="phone" then
+        if not pinTicket or pinTicket~=pt.ticket then return end
+        pinTicket=nil
+    end
     local put=map.route or map.waypoint
     if not put then return notice("Meet at the named public stop.") end
     unpin()
@@ -159,6 +205,10 @@ on("tick",function()
     if mode=="board" and IsNuiFocused and not IsNuiFocused() then close();return end
     if busy and now()>busy then
         busy=nil
+        if mode=="phone" and retry then
+            suspended=true;view=nil;page();retry()
+            return
+        end
         notice("Open or refresh the saved card before trying again.")
         if mode=="board" then message("retry") end
     end
@@ -166,8 +216,12 @@ end)
 on("resource_started",page)
 on("resource_stopping",function() release();unpin() end)
 SunsetEvening={
-    phone=function(render)
-        release();mode="phone";phoneDraw=render;read()
+    onPhone=function() return mode=="phone" end,
+    suspend=function()
+        if mode=="phone" then suspended=true;busy=nil;view=nil;page() end
+    end,
+    phone=function(render,timeout)
+        release();mode="phone";phoneDraw=render;retry=timeout;read()
     end,
     play=play,read=read,
     dismiss=function() if mode=="phone" then close() end end,

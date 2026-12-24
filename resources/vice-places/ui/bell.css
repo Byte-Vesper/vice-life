@@ -1,0 +1,32 @@
+body[hidden].bg-visible{display:block!important}
+body[hidden].bg-visible #card,body[hidden].bg-visible #sundial-visit,body[hidden].bg-visible #corner-pie,
+body:not([hidden]) #bell-book{display:none!important}
+#bell-book{
+  --navy:#103948;--paper:#fff5da;--rust:#9c3522;position:fixed;top:6vh;right:3vw;
+  width:min(360px,94vw);border-radius:14px;overflow:hidden;pointer-events:none;
+  color:var(--navy);background:var(--paper);font:600 15px/1.34 "Segoe UI",sans-serif;
+  box-shadow:0 12px 35px #05121c70
+}
+.bg-top,.bg-row,#bg-meter,.bg-spot{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.bg-top,.bg-end{background:var(--navy);color:#ffecbe;padding:10px 16px}
+.bg-brand{font:italic bold 26px/1.1 Georgia,serif;letter-spacing:-.8px}
+.bg-row,#bg-role,#bg-pull{font:bold 12px/1.35 Consolas,monospace;letter-spacing:.7px;text-transform:uppercase}
+#bg-role{color:#9ce0cb}
+.bg-water{display:block;width:100%}
+#bell-book:not(.bg-skiff) .bg-boat,.bg-skiff .bg-pier,#bell-book:not(.bg-catch) .bg-fish,
+.bg-catch .bg-rings,#bell-book:not(.bg-domino) .bg-dots{display:none}
+.bg-skiff .bg-sky{fill:url(#bg-dawn)}
+.bg-paper{padding:12px 16px 14px}
+.bg-paper>.bg-row{color:var(--rust)}
+#bg-caption{font:bold 22px/1.2 Georgia,serif;letter-spacing:-.4px;margin-top:4px}
+#bg-spots:not(:empty){border-block:1px dashed #ae9c79;padding:6px 0;margin-top:9px}
+.bg-spot{font-size:13px;margin:3px 0}
+.bg-spot span+span{color:#256253;text-align:right}
+#bg-pull:not(:empty){margin:10px 0 6px;color:#1e6156}
+#bg-meter span{flex:1;text-align:center;border:1px solid #8d9a88;border-radius:5px;font:bold 16px/1.6 Consolas,monospace}
+#bg-meter .bg-current{background:#1c675d;color:white;border-color:#1c675d}
+#bg-meter .bg-miss{background:var(--rust);color:white;border-color:var(--rust)}
+#bg-line{margin-top:8px}
+#bg-actions:not(:empty){margin-top:8px;font-size:13px;color:#3a5d62}
+.bg-end{padding-block:8px;color:#a7e4d4}
+@media(max-height:600px){#bell-book{top:3vh;width:min(334px,94vw)}.bg-paper{padding:9px 13px}.bg-top{padding-block:8px}#bg-caption{font-size:20px}}

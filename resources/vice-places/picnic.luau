@@ -29,12 +29,21 @@ function CityPicnic(api)
         local shop=api.stop(p)
         if shop and shop==api.stop(q) then return "stop/"..shop.key,"Coffee for two" end
     end
+    local function outing(p,q)
+        if not api.coffeeStop or api.order(p.key) then return end
+        return api.coffeeStop(p,q)
+    end
     local function live(x)
         local p,q=same(x.host),same(x.guest)
-        return now()<x.untilTime and p and q and both(p,q) and source(p,q)==x.source
+        if now()>=x.untilTime or not p or not q or not both(p,q) then return false end
+        if x.cafe then
+            local s=outing(p,q)
+            return s and s.key==x.cafe
+        end
+        return source(p,q)==x.source
     end
     local function invalidate(x)
-        clear(x);inform(x,"Invitation ended. Nothing was served.")
+        clear(x);inform(x,if x.cafe then "Coffee invite ended. Directions unchanged." else "Invitation ended. Nothing was served.")
     end
     local function expire()
         for id,x in offers do
@@ -51,13 +60,22 @@ function CityPicnic(api)
         local x=offers[p.id]
         if x then
             if x~=offers[q.id] or not live(x) then return end
+            if x.cafe then
+                if x.host.id==p.id then return {{verb="withdrawRun",stamp=x.token,label="Withdraw coffee invite"}},true end
+                return {{verb="joinRun",stamp=x.token,label="Set both GPS · "..x.meal},
+                    {verb="skipRun",stamp=x.token,label="Maybe later · Keep directions"}},true
+            end
             if x.host.id==p.id then return {{verb="withdraw",stamp=x.token,label="Withdraw food offer"}},true end
             return {{verb="share",stamp=x.token,label="Accept · "..x.meal.." · Free"},
                 {verb="pass",stamp=x.token,label="No thanks"}},true
         end
         if offers[q.id] or now()<(again[p.id] or 0) or now()<(again[q.id] or 0) then return end
         local stamp,meal,n=source(p,q)
-        if not stamp then return end
+        if not stamp then
+            local s=outing(p,q)
+            if s then return {{verb="planRun",stamp=s.key,label="Coffee run · "..s.name}} end
+            return
+        end
         return {{verb="offer",stamp=stamp,label=if n then "Share "..meal.." · #"..n else "Offer coffee here · Free"}}
     end
     local function choose(p,q,verb,stamp)
@@ -65,6 +83,16 @@ function CityPicnic(api)
         local found=false
         for _,row in list or {} do if verb==row.verb and stamp==row.stamp then found=true end end
         if not found then return end
+        if verb=="planRun" then
+            local s=outing(p,q)
+            if not s or s.key~=stamp then return end
+            local x={host={id=p.id,key=p.key},guest={id=q.id,key=q.key},untilTime=now()+45,
+                token=random.token(16),cafe=s.key,meal=s.name}
+            offers[p.id]=x;offers[q.id]=x
+            api.tell(p.id,s.name,"If they accept, both GPS pins change. Face them to withdraw.")
+            api.tell(q.id,s.name,"Coffee run? Face your friend to set both GPS pins or pass. 45 seconds.")
+            return
+        end
         if verb=="offer" then
             local which,meal,n=source(p,q)
             local x={host={id=p.id,key=p.key},guest={id=q.id,key=q.key},untilTime=now()+45,
@@ -77,6 +105,10 @@ function CityPicnic(api)
         local x=offers[p.id]
         clear(x)
         again[p.id]=now()+3;again[q.id]=now()+3
+        if x.cafe then
+            if verb=="joinRun" then return api.coffeeTrip(q,p,x.cafe) end
+            return inform(x,"Maybe later. Directions unchanged.")
+        end
         if verb~="share" then return inform(x,"Maybe later. Nothing was served.") end
         local function enjoyed()
             for _,side in {x.host,x.guest} do

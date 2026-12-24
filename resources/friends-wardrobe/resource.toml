@@ -1,5 +1,5 @@
 description = "Vice Life • Character previews and saved looks"
-version = "0.4.2"
+version = "0.4.4-dev"
 server_scripts = ["garments.luau", "counter.luau", "server.luau"]
 client_scripts = ["garments.luau", "client.luau"]
 ui_page = "ui/index.html"

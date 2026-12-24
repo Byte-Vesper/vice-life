@@ -36,6 +36,7 @@ function close(){
 }
 function tab(value){
   if(receipt===value)return;
+  armed?.undo();
   receipt=value;resetActions();el('sheet').scrollTop=0;
   el('route-tab').setAttribute('aria-pressed',String(!receipt));
   el('receipt-tab').setAttribute('aria-pressed',String(receipt));
@@ -81,63 +82,67 @@ const payment={
 const hud=el('road-hud');
 const range=n=>n==null?'GPS':n>=1000?(n/1000).toFixed(1)+' km':n+' m';
 let roadSerial=0;
+// Transient road strip. Crew details, pay, recovery and receipts stay in the desk.
 function road(m){
   const j=m.data,token=++roadSerial;
-  hud.replaceChildren();hud.hidden=!j;hud.className=j?.field?'parts-run':'';
+  hud.replaceChildren();hud.hidden=!j;hud.className='';
   if(!j)return;
-  if(m.type==='courier-result'){
-    const [state,help]=payment[j.state]||payment.review;
-    put(hud,'small','Delivery #'+j.id+' · Your share');
-    put(hud,'h2',cash(j.pay)+' · '+state);
-    put(hud,'p',help);
-    if(j.parts)put(hud,'small','Southside · '+j.parts+' parts runs completed');
-  }else if(j.field){
-    const steps={collect:'Collect the bag',load:'Load the car',drive:j.destination,unload:'Unload the car',give:'Meet Ellis'};
-    const title=steps[j.phase]||'Parts run';
-    const line=put(hud,'div','','road-line');
-    put(line,'small','Southside  /  '+j.role);
-    put(line,'span',clock(j.left),'time');
-    const stop=put(hud,'div','','road-line');
-    const handling=j.atRear!=null&&!j.recover;
-    const name=j.recover?'Recover the bag':handling?(j.phase==='load'?'Loading':'Unloading'):title;
-    put(stop,'h2',name);
-    put(stop,'strong',handling?(2-Math.min(2,j.atRear))+'s':j.phase==='drive'?range(j.distance):cash(j.pay)+' each');
-    if(j.phase==='drive'&&j.street)put(hud,'small',j.street);
-    put(hud,'p',j.hint);
-    if(handling){
-      const gauge=put(hud,'div','','gauge');
-      put(gauge,'div').style.width=(50*Math.min(2,j.atRear))+'%';
-    }
+  const result=m.type==='courier-result';
+  let context,action,metric='';
+  if(result){
+    const [status]=payment[j.state]||payment.review;
+    const final=j.state==='settled';
+    context='Delivery #'+j.id+' · '+cash(j.pay);
+    action=status+(final?'':' · My receipt');
+    hud.className='pay-slip'+(final?' confirmed':'');
   }else{
-    const pickup=j.stage==='pickup',loading=j.arrived===2;
-    const head=put(hud,'div','','road-line');
-    put(head,'small',(pickup?'01 / 02   Pickup':'02 / 02   Drop-off')+' · '+j.cargo);
-    put(head,'span',clock(j.left),'time');
-    const stop=put(hud,'div','','road-line');
-    put(stop,'h2',pickup?j.pickup:j.destination);
-    put(stop,'strong',range(j.distance));
-    if(j.street)put(hud,'small',j.street);
-    if(loading){
-      put(hud,'p',(pickup?'Loading':'Unloading')+' · Stay here for '+Math.max(0,j.hold-j.held)+'s');
-      const gauge=put(hud,'div','','gauge');
-      put(gauge,'div').style.width=(100*j.held/j.hold)+'%';
+    const field=!!j.field,pickup=field?['collect','load'].includes(j.phase):j.stage==='pickup';
+    const handling=field && j.atRear!=null && !j.recover && ['load','unload'].includes(j.phase);
+    const together=!field && j.arrived===2;
+    const holding=handling||together;
+    const toStop=(!field||j.phase==='drive')&&!holding&&!j.inside;
+    const target=pickup?j.pickup:j.destination;
+    hud.className=(pickup?'pickup':'delivery')+(j.left<=45?' urgent':'');
+    put(hud,'span','','map-symbol').setAttribute('aria-hidden','true');
+    if(field){
+      const names={collect:'Collect the bag',load:'Load the car',drive:j.destination,unload:'Unload the car',give:'Meet Ellis'};
+      const step=j.recover?'Recover the bag':names[j.phase]||'Parts run';
+      context=j.role+' · '+step+(j.phase==='drive'&&j.street?' · '+j.street:'');
+      action=j.hint||'Check the job on your phone';
     }else{
-      const hint=j.inside?'Waiting for '+j.partner:j.arrived===1?j.partner+' is there · Pull in close':'Pull in together within '+j.reach+' m';
-      put(hud,'p',hint+' · '+cash(j.pay)+' each');
+      context=(pickup?'Pickup':'Drop-off')+' · '+target;
+      action=j.inside?'Waiting for '+j.partner+' · Stay here':
+        j.arrived===1?'Join '+j.partner+' within '+j.reach+' m':'Get within '+j.reach+' m together';
     }
+    if(holding){
+      action=(pickup?'Loading':'Unloading')+' · '+(handling?j.hint:'Stay together');
+      metric=Math.max(0,handling?2-j.atRear:j.hold-j.held)+'s';
+    }else if(toStop){
+      if(j.distance!=null)metric=range(j.distance);
+      if(j.nav==='personal')context+=' · Personal pin';
+      if(j.nav==='map')context+=' · Map only';
+      if(j.nav==='missing')context+=' · No pin';
+    }
+    if(j.left<=45)context+=' · '+clock(j.left)+' left';
   }
-  setTimeout(()=>{if(token===roadSerial)hud.hidden=true;},m.type==='courier-result'?8500:5500);
+  const body=put(hud,'div','','directions');
+  put(body,'span',context,'stop-name');
+  put(body,'strong',action,'instruction');
+  if(metric)put(hud,'b',metric,'metric');
+  setTimeout(()=>{if(token===roadSerial)hud.hidden=true;},result?4000:5500);
 }
 function render(){
   const s=sheet,j=s.job,r=s.receipt,items=[];
   const top=el('sheet').scrollTop;
+  panel.setAttribute('data-section',receipt?'receipt':s.stage);
+  panel.setAttribute('data-pay',receipt?(r?.state||'none'):'');
   details.replaceChildren();
   function title(ref,name,hint){
     el('reference').textContent=ref;el('heading').textContent=name;el('subtitle').textContent=hint;
   }
   const note=text=>put(details,'p',text,'notice');
   if(receipt){
-    title('Personal ledger','My receipt','Latest delivery · Your share only');
+    title('Personal ledger','My receipt','Private · Your latest delivery');
     if(!s.ready)note('Receipt storage is unavailable. Ask your host to check before retrying.');
     else if(!r)note('No delivery receipt yet. Complete both stops with your partner to earn a share.');
     else{
@@ -146,21 +151,23 @@ function render(){
       put(paper,'small','Delivery #'+r.job);line(paper,'Your share',cash(r.amount));put(paper,'h2',state);
       if(r.parts)line(paper,'Southside parts runs',String(r.parts));
       note(help);
+      if(r.state==='owed'&&!s.canClaim)note(s.free?'Claim is unavailable. Refresh to check the wallet.':'Return to Free Roam to check your claim.');
       if(s.canClaim&&r.state==='owed')items.push(['claim','Claim '+cash(r.amount),'primary','Confirm claim · '+cash(r.amount)]);
     }
   }else if(s.stage==='crew'){
-    title('Two-player jobs','Form a crew','Both players earn the full delivery rate.');
-    if(s.invite){
+    title('Delivery for two',s.invite?'Join a crew':'Invite a partner','Each person earns the full rate.');
+    if(!s.free){
+      note('Return to Free Roam, then reopen the delivery board.');
+    }else if(s.invite){
       put(details,'h2',s.invite.name+' invited you');
-      note('Accept within '+s.invite.left+' seconds to join this crew.');
+      note(s.invite.left+' seconds left. Close to leave the invite unanswered.');
       items.push(['accept','Join '+s.invite.name,'primary']);
     }else{
-      put(details,'h2','Invite a partner');
-      const people=Array.isArray(s.people)?s.people:[];
-      if(!s.free)note('Return to Free Roam to invite someone.');
-      else if(!people.length)note('Waiting for a free partner. Ask your friend to join Free Roam.');
+      const people=Array.isArray(s.people)?s.people.filter(who=>!who.unavailable):[];
+      if(!people.length)note('Waiting for a free partner. Both join Free Roam and leave any other delivery crew.');
       else{
-        put(details,'p','Meet within '+s.gather+' m. Share a vehicle or bring two. Invitations last 60 seconds.');
+        if(people.some(p=>p.sent))note('Your partner can join from the Vice Life phone app. Invites last 60 seconds.');
+        else note('Nearby? On foot, face your friend within 4 m. Use Target'+(s.targetKey?' ('+s.targetKey+' on keyboard)':'')+' to invite them.');
         for(const who of people){
           if(who.sent)line(details,who.name,'Invite sent');
           else items.push(['invite_'+who.id,'Invite '+who.name+' · #'+who.id,items.length?'':'primary']);
@@ -169,7 +176,7 @@ function render(){
     }
   }else{
     title(j?'Delivery #'+j.id:'Two-player jobs',j?(s.stage==='pickup'?'Collect together':'Deliver together'):'Crew ready',
-      j?'Both players must reach the marked stop.':'Your leader can start a route when you meet up.');
+      j?j.arrived===2?'Stay together until dispatch confirms this stop.':j.field?'Both players must reach the marked stop.':j.arrived+'/2 here · Both stay within '+s.reach+' m for '+s.hold+' seconds.':s.leader?'You choose the route.':'Your leader chooses the route.');
     pair([[s.leader?'Leader · You':'Partner · You',s.name],[s.leader?'Partner':'Leader',s.partner]],'crew');
     if(!j&&s.offer){
       const o=s.offer;
@@ -183,7 +190,7 @@ function render(){
       title('Fuel pump · Delivery #'+j.id,'Southside to Tequesta',j.role+' · '+cash(j.pay)+' each');
       pair([['Time left',clock(j.left)],['Parts run',j.phase.toUpperCase(),true]]);
       note(j.hint);
-      note('Close this board to interact. Missing a prompt? Use /yard use at the current stop.');
+      put(details,'p','Close the board to interact. Missing prompt? Try /yard use.','directions');
       items.push(['cancel','Cancel delivery','danger','Cancel without pay?']);
     }else if(j){
       const first=s.stage==='pickup';
@@ -193,24 +200,39 @@ function render(){
         put(stop,'span',mode==='done'?'✓':String(n));put(stop,'small',label+(mode?'':' · Current marker'));put(stop,'strong',place);
       }
       put(details,'div','','rule');
-      line(details,j.arrived+'/2 at the stop','Hold '+j.held+' / '+s.hold+' s');
+      line(details,j.arrived+'/2 at the stop',j.arrived===2?'Together · '+j.held+' / '+s.hold+' s':'Both needed');
       const gauge=put(details,'div','','gauge');put(gauge,'div').style.width=(100*j.held/s.hold)+'%';
-      note('Use /coop gps to replace your pin.');
+      put(details,'p','Missing marker? Phone → Vice Life → Set work GPS. This replaces your pin.','directions');
       note(j.arrived===2?'Stay together until dispatch confirms this stop.':'Both stay within '+s.reach+' m of the marker for '+s.hold+' seconds.');
       items.push(['cancel','Cancel delivery','danger','Cancel without pay?']);
     }else{
       if(!s.ready)note('Receipt storage is unavailable. Ask the host to check.');
       else if(s.holdPayment)note('Payment pending. Both players should check My receipt.');
       else if(s.wait>0)note('Next delivery available in '+s.wait+' seconds.');
-      else if(!s.together)note('Meet within '+s.gather+' m of one another in Free Roam.');
+      else if(!s.together)note('Meet '+s.partner+' within '+s.gather+' m in Free Roam. Closing this board keeps your crew.');
       else if(s.canStart){note('Share a car or bring two. Stay together at each stop for '+s.hold+' seconds to load and unload.');items.push(['start',s.offer?'Take delivery · '+cash(s.offer.pay)+' each':'Start delivery','primary']);}
-      else note('Waiting for '+s.partner+' to start a delivery.');
+      else if(s.leader)note('No route available. Refresh the board or ask the host to check the stops.');
+      else note('Waiting for '+s.partner+' to take the delivery. Close this board and stay nearby.');
       items.push(['leave','Leave crew','danger','Disband this crew?']);
     }
   }
-  if(!j&&!receipt&&s.free)note('Parts run for two · Use /yard for directions to Mari. Bring a shared car.');
   renderActions(items);el('sheet').scrollTop=top;
+  if(panel.contains && !panel.contains(document.activeElement))el(receipt?'receipt-tab':'route-tab').focus({preventScroll:true});
 }
+// A short screen can place the fixed footer above a scrolled-out action.
+// Follow the action order for vertical input, even when its last row is off screen.
+window.addEventListener('keydown',e=>{
+  if(panel.hidden||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||
+     (e.key!=='ArrowDown'&&e.key!=='ArrowUp'))return;
+  const tab=el(receipt?'receipt-tab':'route-tab');
+  const order=[el('close'),tab,...actions.querySelectorAll('button:enabled'),el('refresh')];
+  const here=document.activeElement;
+  const i=here===el('route-tab')||here===el('receipt-tab')?1:order.indexOf(here);
+  if(i<0)return;
+  e.preventDefault();
+  const next=order[(i+order.length+(e.key==='ArrowDown'?1:-1))%order.length];
+  next.focus();if(next.verb)next.scrollIntoView({block:'nearest'});
+},true);
 el('close').onclick=close;el('refresh').onclick=()=>refresh();
 el('receipt-tab').onclick=()=>tab(true);el('route-tab').onclick=()=>tab(false);
 window.addEventListener('keydown',e=>{
@@ -220,16 +242,62 @@ window.addEventListener('message',({data:m})=>{
   if(['courier-hud','courier-result','courier-clear'].includes(m?.type)){road(m);return;}
   if(m?.type==='courier-close'){panel.hidden=true;pending=false;resetActions();}
   if(m?.type==='courier-open'){
+    panel.setAttribute('data-section','loading');panel.setAttribute('data-pay','');
     session=m.session;lastSeq=0;pending=false;sheet=null;lastSeen=Date.now();
-    panel.hidden=false;details.replaceChildren();resetActions();tab(false);notify('Checking dispatch…');
+    panel.hidden=false;details.replaceChildren();resetActions();tab(false);
+    el('sheet').scrollTop=0;el('reference').textContent='Delivery for two';
+    el('heading').textContent='Delivery board';el('subtitle').textContent='Checking your crew…';
+    el('route-tab').focus();notify();
+    const opening=session;
+    setTimeout(()=>{if(!panel.hidden&&session===opening&&!sheet)notify('Still waiting. Refresh or check Start here · Crew on your Vice Life phone.');},4200);
   }
   if(m?.type==='courier-state'){
     const s=m.data;
     if(panel.hidden||s?.session!==session||!(s.seq>lastSeq))return;
     lastSeq=s.seq;lastSeen=Date.now();pending=false;
     if(s.notice||!sheet||el('status').textContent.startsWith('Checking')||el('status').textContent.startsWith('No reply'))notify(s.notice);
-    if(s.stage!==sheet?.stage){if(!s.notice)notify();el('sheet').scrollTop=0;}
+    if(s.stage!==sheet?.stage){armed?.undo();if(!s.notice)notify();el('sheet').scrollTop=0;}
     sheet=s;render();
   }
 });
 setInterval(()=>{if(!panel.hidden&&!pending&&Date.now()-lastSeen>=900)refresh();},1000);
+
+// Native FasterMP navigation is active only on an open interactive surface.
+if(typeof window.SixMPad?.bind==='function'){
+  // :focus-visible can remain off after a mouse click when a pad takes over.
+  const ring=document.createElement('style');
+  ring.textContent='html[data-sixm-input="pad"] :is(button,select,input,textarea):focus{outline:3px solid #ffc371!important;outline-offset:-3px}';
+  document.head.append(ring);
+  const visible=b=>b&&!b.disabled&&!b.closest('[hidden],[inert]')&&b.getClientRects().length;
+  const connect=(root,back,preferred,order,custom)=>{
+    const label=root.querySelector('.foot > span:last-child,footer > span:last-child');
+    const initial=label?.textContent;
+    const reset=()=>{if(label)label.textContent=initial;};
+    if(label)for(const key of ['pointerdown','keydown'])window.addEventListener(key,reset,true);
+    window.SixMPad.bind(root,{back,preferred,handle(action,active,source){
+      if(label)label.textContent=source==='keyboard'?initial:'Back · Close';
+      if(action==='back')return false;
+      if(!['accept','down','up','left','right'].includes(action))return false;
+      if(custom?.(action,active))return true;
+      const items=(order?order():[...root.querySelectorAll('button,input,select,textarea')]).filter(visible);
+      const i=items.indexOf(active);
+      // A disappearing row must never turn the next press into a purchase
+      // or an invitation to a different player. Restore focus first.
+      if(i<0){
+        const first=preferred();
+        if(items.includes(first))first.focus();
+        else items[0]?.focus();
+        return true;
+      }
+      if(action==='down'||action==='up'){
+        const next=items[(i+items.length+(action==='down'?1:-1))%items.length];
+        next.focus();next.scrollIntoView({block:'nearest',inline:'nearest'});
+        return true;
+      }
+      return false;
+    }});
+  };
+
+    connect(panel,()=>armed?armed.undo():close(),()=>el(receipt?'receipt-tab':'route-tab'),
+      ()=>[el('close'),(document.activeElement===el('receipt-tab')||document.activeElement===el('route-tab'))?document.activeElement:el(receipt?'receipt-tab':'route-tab'),...actions.querySelectorAll('button'),el('refresh')]);
+}

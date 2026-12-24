@@ -114,6 +114,19 @@
     </g>
   </svg>
 </template>
+<aside id="evidence" hidden aria-label="Suncoast sighting report" role="dialog" aria-modal="true">
+  <div class="e-head"><span>Suncoast</span><small>ORDER 001</small><button id="put-away" type="button" aria-label="Put report away">×</button></div>
+  <div class="file-plate"><small>Painted plane · Sighting report</small><b>… 72</b></div>
+  <div class="compare"><span>Order <b>…27</b></span><span>Seen <b>…72</b></span></div>
+  <p id="comparison">Wrong car. Try the back row.</p>
+  <p id="live-plate"></p>
+  <button id="suggest" type="button">Suggest back row</button>
+</aside>
+<aside id="directions" hidden aria-label="Suggested route" role="dialog" aria-modal="true">
+  <p>Back row suggested</p>
+  <div><button id="keep" type="button">Keep my pin</button><button id="work" type="button">Use work GPS</button></div>
+  <button id="file" type="button">Open case file</button>
+</aside>
 <aside id="hud" hidden aria-live="polite"></aside>
 <main id="board" aria-label="Suncoast Recovery Services" hidden>
   <header>
@@ -128,7 +141,18 @@
   <nav id="routes" aria-label="Suncoast departments" hidden></nav>
   <section id="scroll">
     <div id="cases" role="group" aria-label="Choose a recovery call" hidden></div>
-    <div class="ticket" id="ticket">
+    <div class="ticket" id="ticket"><svg class="skyline" viewBox="0 22 420 115" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs><linearGradient id="vl-sky" x2="0" y2="1"><stop stop-color="#efa07e"/><stop offset="1" stop-color="#ffe596"/></linearGradient></defs>
+<path fill="url(#vl-sky)" d="M0 0h420v142H0z"/><circle cx="302" cy="58" r="45" fill="#ffedaf"/>
+<path fill="#c88d72" d="M0 104V63h43V41h13v22h30v-9h29v24h43V59h38V44h14v-9h5v9h12v33h41V66h53V54h34V33h27v35h38v38Z"/>
+<path fill="#587c74" d="M0 100V81l105-8 4 7h207l104-12v40Z"/><path fill="#285455" d="M0 100h420v42H0z"/>
+<g fill="#225258"><path id="vl-palm" d="M49 102Q52 65 42 29Q28 32 18 47Q18 29 38 24Q21 19 6 32Q16 11 40 20Q28 9 15 10Q34 1 46 19Q51 1 75 6Q55 9 50 22Q76 9 86 32Q62 23 50 28Q70 34 68 50Q58 35 47 30Q57 63 57 102Z"/><use href="#vl-palm" transform="translate(345 24) scale(.76)"/></g>
+<path d="M3 129h69m44 0h42m113 0h33m51 0h63" stroke="#eed298" stroke-width="2"/><ellipse cx="212" cy="119" rx="145" ry="7" fill="#123b3d"/>
+<path d="M76 105L81 83L127 79L164 55Q173 50 186 50H226Q235 50 243 56L281 78L334 85L348 96V111L324 114H81Z" fill="#296f85" stroke="#153839" stroke-width="3"/>
+<path d="M145 78L173 57H199V78ZM206 57H229L265 78H206Z" fill="#193b40"/><path d="M157 75L175 60H193L169 75ZM214 60H228L252 75H240Z" fill="#87bcb8"/>
+<path d="M85 89L271 84L333 90" stroke="#e7d6a2" stroke-width="2" fill="none"/><path d="M203 84v25M164 109H270" stroke="#244549" stroke-width="2"/><path d="M321 92h20v6h-20Z" fill="#ffda8e"/><path d="M78 91h15v7H78Z" fill="#ff8265"/>
+<g stroke="#112e32" stroke-width="9" fill="#d6d5bf"><circle cx="127" cy="108" r="15"/><circle cx="295" cy="108" r="15"/></g>
+</svg>
       <div class="stamp"><span id="order">ORDER 001</span><span id="tier">ROOKIE &nbsp; / &nbsp; 1–2 CREW</span></div>
       <h1 id="title">Two of a Kind</h1><div id="vehicle">Vapid Dominator</div>
       <svg class="art" viewBox="0 0 230 112" aria-hidden="true">

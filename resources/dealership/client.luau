@@ -1,4 +1,4 @@
-local active,native,session=false,false,0
+local active,native,session=false,false,math.random(1,900000000)
 local canType=type(input)=="table" and type(input.text)=="function"
     and type(input.capture)=="function" and type(input.typed)=="function"
     and type(input.pressed)=="function" and type(IsNuiFocused)=="function"
@@ -37,6 +37,51 @@ local function releaseText()
     input.text(false)
     input.capture(false)
 end
+-- Scopes are only for ordering replies. The server supplies the identity
+-- and keeps the Online garage ticket private. Never retry a confirmation.
+local sequence,submitted,checkAt,attempt=0,nil,nil,0
+local function catalog()
+    net.emit("dealership:open",{session=session})
+end
+local function checkLater()
+    if not checkAt and attempt<4 then checkAt=now()+2^(attempt+1) end
+end
+local function status()
+    net.emit("dealership:status",{session=session})
+end
+local function checkReceipt()
+    if not active or not checkAt or now()<checkAt then return end
+    attempt+=1;checkAt=nil
+    if sequence==0 and not submitted then catalog() else status() end
+    if attempt>0 then checkLater() end
+    if submitted and attempt==4 then
+        SendNUIMessage({type="dealer-check-needed",session=session,quote=submitted})
+    end
+end
+net.on("dealership:catalog",function(state)
+    if not active or type(state)~="table" or state.session~=session or type(state.seq)~="number"
+        or not (state.seq>sequence) then return end
+    local trade=state.trade
+    if submitted then
+        -- Even an identical old car, action and amount is not this offer.
+        if state.declined==submitted then
+            state.trade=nil
+            submitted=nil
+        elseif not trade or trade.offer~=submitted then
+            return
+        elseif trade.status=="committed" then
+            submitted=nil
+        end
+    end
+    sequence=state.seq
+    if submitted or (state.trade and state.trade.status~="committed") or state.error then
+        checkLater()
+    else
+        checkAt=nil;attempt=0
+    end
+    SendNUIMessage({type="dealer-state",state=state})
+end)
+
 local function close(unloaded)
     if not active then return end
     active=false
@@ -46,6 +91,7 @@ local function close(unloaded)
 end
 local function open(query)
     if active then close() end
+    sequence,submitted,checkAt,attempt=0,nil,nil,0
     session+=1
     if type(SetNuiFocusKeepInput)=="function" then SetNuiFocusKeepInput(false) end
     if SetNuiFocus(true,true)==false then return end
@@ -53,7 +99,7 @@ local function open(query)
     if SendNUIMessage({type="dealer-loading",query=query or "",session=session,canType=canType})==false then
         close();return
     end
-    net.emit("dealership:open")
+    catalog();checkLater()
 end
 RegisterNUICallback("typing",function(data,cb)
     if not canType or not active or type(data)~="table" or data.session~=session
@@ -76,6 +122,7 @@ RegisterNUICallback("typing",function(data,cb)
     cb({ok=true})
 end)
 on("tick",function()
+    checkReceipt()
     if not active or not canType then return end
     if not IsNuiFocused() then close();return end
     if not native then return end
@@ -102,17 +149,11 @@ end)
 register_command("showroom",function(_,args)
     open(if args then table.concat(args," ") else "")
 end,{help="Browse vehicles and your /money balance. Try /showroom dominator.",usage="/showroom [vehicle name]"})
-on("resource_started",function()
-    if type(ui.page)=="function" then ui.page({title="Dealership",rows={{id="showroom",label="Browse vehicles and prices"}}}) end
-end)
 on("menu_select",function(row) if row=="showroom" then open() end end)
 RegisterNUICallback("close",function(_,cb) close();cb({ok=true}) end)
 RegisterNUICallback("refresh",function(_,cb)
-    if active then net.emit("dealership:open") end
+    if active then catalog();checkLater() end
     cb({ok=true})
-end)
-net.on("dealership:catalog",function(state)
-    if active then SendNUIMessage({type="dealer-state",state=state}) end
 end)
 RegisterNUICallback("quote",function(data,cb)
     if not active or type(data)~="table" or data.session~=session or type(data.request)~="number"
@@ -122,12 +163,14 @@ RegisterNUICallback("quote",function(data,cb)
 end)
 RegisterNUICallback("confirm",function(data,cb)
     if not active or type(data)~="table" or data.session~=session or type(data.quote)~="string" or #data.quote>256 then return cb({ok=false}) end
-    net.emit("dealership:confirm",{quote=data.quote})
+    if submitted then return cb({ok=false}) end
+    submitted=data.quote;attempt=0;checkAt=nil;checkLater()
+    net.emit("dealership:confirm",{quote=data.quote,session=session})
     cb({ok=true}) -- A forwarded request is never reported as a completed purchase.
 end)
 RegisterNUICallback("status",function(_,cb)
     if not active then return cb({ok=false}) end
-    net.emit("dealership:status");cb({ok=true})
+    status();cb({ok=true})
 end)
 net.on("dealership:quote",function(data)
     if active and type(data)=="table" and data.session==session then SendNUIMessage({type="dealer-quote",data=data}) end

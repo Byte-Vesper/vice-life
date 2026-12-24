@@ -34,3 +34,44 @@ footer{display:flex;font-size:12px;color:#ffc186;letter-spacing:.6px}#read{backg
 
 .deck{display:grid;gap:1px;width:98px}.deck div{display:flex;justify-content:center;align-items:center;gap:5px}.deck span{width:18px;height:18px;display:grid;place-items:center;border-radius:50%;font:700 13px Consolas,monospace}
 .deck .empty:before{content:'';width:7px;height:7px;background:#b49472;border-radius:50%}.deck .up{background:#a7304d;color:#fff}
+
+/* Split Palm scorebook, lit by the diner. */
+#card{border-radius:.84rem;border-color:#5d7486;background:#fff8e6;color:#172f47;width:min(30rem,94vw)}
+#card header,#card footer{background:#193c50;color:#fff2c4}
+#card header{border-bottom:4px solid transparent;border-image:repeating-linear-gradient(115deg,#c64c43 0 11px,#fce3a5 11px 24px,#1d4857 24px 40px) 4}
+#card .eyebrow,#card .chip{color:#93402b}
+#card #title{font-size:1.62rem}
+#card #inside{overflow-wrap:anywhere}
+#card button{background:#fffdf6;color:#153f40;border-color:#adb9af;font-size:max(.86rem,14px)}
+#card header button,#card footer button{background:none;color:#fff4ce;border-color:#8b9f9d}
+#card .primary{background:#124f53;color:white;border-color:#124f53}
+#card button:focus{outline:3px solid #de6e37;outline-offset:-3px}
+#card #note,#card #clue .quote,#card #clue .message{color:#253d52;font-weight:600;background:none}
+#card #clue .pointer{background:#dbece1;color:#104c47}
+#card .clueline span{background:#f1e6cd;color:#3c4853}
+#card .clueline b{color:#1b414b}
+#card .quiet{color:#78312a;background:none;border-color:#d6ba9e}
+#card .pass{color:#18374b;background:#f3dfb8}
+#card .brand{font-size:1.42rem}
+#card #choices button{min-width:0}
+#card .numbers{font-variant-numeric:tabular-nums}
+#card #scene{border-radius:.45rem}
+@media(max-height:650px){
+ #card{width:min(32rem,65vw)}
+ #card header,#card footer{padding:.24rem .66rem}
+ #card .brand small,#card[data-mode=lane] #title{display:none}
+ #card #inside{padding:.48rem .7rem}
+ #card #choices{gap:.31rem}
+ #card .rack{padding:.22rem .7rem}
+ #card .pins{gap:2px}
+ #card .pin{width:19px;height:19px;font-size:12px}
+ #card .frame{padding:.14rem}
+ #card button{padding:.25rem .22rem}
+ #card #clue .chip,#card #clue .pointer,#card #note{margin:.2rem 0}
+ #card #scene .harbor{max-height:7rem}
+}
+@media(max-width:510px){#card{width:94vw}#card .group:has(.quiet){grid-template-columns:1fr}}
+body[hidden] :is(#sundial-visit,#corner-pie,#bell-book,#pm-card,#pl-blue){overflow-wrap:anywhere;pointer-events:none;max-width:94vw}
+@media(max-height:610px){
+ body[hidden] :is(#sundial-visit,#corner-pie,#bell-book,#pm-card,#pl-blue){top:4vh;bottom:auto}
+}

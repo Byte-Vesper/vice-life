@@ -1,3 +1,33 @@
+#board.office.starling>#controls{flex:0 0 auto;padding:.42rem 1.1rem .65rem;margin:0;border-top:1px solid var(--rule)}
+#board.office.starling #scroll{padding-bottom:.4rem}
+#board.office.starling:has(.night-choice) .night-ticket{padding:.52rem .9rem}
+#board.office.starling:has(.night-choice) .night-ticket h1{font-size:1.24rem;margin:.15rem 0 0}
+.night-choice .night-clues{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;align-items:center}
+.night-choice .night-slide{margin:.1rem .1rem .32rem}
+.night-choice .night-slide strong{font-size:.98rem;line-height:1.2}
+.night-choice .night-lot{margin-top:0}
+@media(max-height:600px){
+  #board.office.starling:has(.night-choice) .night-ticket{display:none}
+  #board.office.starling .night-choice .night-lot{display:none}
+  #board.office.starling .night-choice{padding-top:.2rem}
+}
+.night-picked{display:grid;place-items:center;text-align:center;color:var(--sea);border:1px dashed #54857b;border-radius:.55rem;font-weight:700}
+#board.starling #controls .night-votes button{grid-column:auto}
+/* A paper midnight ticket, the projection slide and a still diagram of row G. */
+.office.starling .night-ticket{color:#391927;background:linear-gradient(115deg,#ffced3,#f69da6);padding:.85rem 1rem;border-radius:.65rem}
+.office.starling .night-ticket .kicker{color:#642b3e}
+.office.starling .night-ticket h1{font-size:1.62rem;line-height:1.12;letter-spacing:-.04em;margin:.28rem 0 .6rem}
+.night-stub{font:700 .86rem/1.2 Consolas,monospace;padding-top:.55rem;border-top:1px dashed #854152}
+.night-lot{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#101d29;margin:.35rem 0 .8rem;border-radius:.3rem;overflow:hidden}
+.night-lot>div{position:relative;text-align:center;font:700 .82rem/1 Consolas,monospace;height:4.6rem;padding-top:.55rem;border-inline-end:1px solid #607074;color:#afc4c7}
+.night-lot>div:last-child{background:linear-gradient(90deg,#ffe9b1aa,transparent),#584439;color:white;border:0;box-shadow:inset 2px 0 #fff5c6}
+.night-car{position:absolute;top:1.7rem;left:50%;transform:translateX(-50%);width:1.25rem;height:2.45rem;border-radius:35% 35% 22% 22%;background:linear-gradient(#f8e4ae 25%,#254154 26% 39%,#ffeac7 40% 68%,#254154 69% 79%,#f8e4ae 80%);border:2px solid #fff3d5;box-shadow:0 3px 0 #d65d57,0 -4px 9px #fff4bf75}
+.night-slide{background:radial-gradient(ellipse,#fff3d1,#edcc8c);color:#432d2b;border:4px solid #2b2230;outline:1px solid #ae8d71;padding:.6rem .3rem;margin:.7rem .1rem;text-align:center;border-radius:.2rem}
+.office.starling .night-slide small{display:block;color:#663d3b;letter-spacing:.08em;text-transform:uppercase;font-size:.73rem}
+.night-slide strong{display:block;font-size:1.15rem;margin:.15rem 0}
+.office.starling .line{gap:.6rem;overflow-wrap:anywhere}
+.office.starling .line b{flex-shrink:0}
+
 :root{color-scheme:dark;--ink:#102c30;--light:#fff5db;--sea:#88e1c5;--orange:#ffac70;--faint:#b4cdca;--rule:#365357;font:clamp(14px,.88vw,19px)/1.38 "Segoe UI",Arial,sans-serif}
 *{box-sizing:border-box}
 body{margin:0;background:transparent;color:var(--light);overflow:hidden;user-select:none}
@@ -393,3 +423,100 @@ h2{margin:.4rem 0;font-size:1.38rem;letter-spacing:-.03em;line-height:1.14}
 .fleet-tag .plate{white-space:pre;flex-shrink:0;font:700 1rem/1.2 Consolas,monospace;letter-spacing:.085em;background:#fff1ce;color:var(--ink);border:1px solid #c9af7d;border-radius:.27rem;padding:.14rem .46rem}
 .road-trip .fleet-tag{margin-bottom:.15rem}
 .fleet-tag .gauge{margin-left:auto;color:var(--sea);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+#hud.single-cue{
+  width:fit-content;max-width:min(24rem,93vw);top:14vh;right:3.4vw;
+  background:rgb(9 25 26 / .94);color:#fff9ec;pointer-events:none;border:0;
+  border-radius:.44rem;padding:.62rem .83rem;
+  box-shadow:0 .16rem .55rem #0003;font:normal 1rem/1.31 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+}
+#hud.single-cue .cue-name{display:block;color:#ffb276;font-size:.92rem;font-weight:600}
+#hud.single-cue .cue-action{font-weight:640}
+#hud.single-cue.by-plate{right:auto;transform:translate(-50%,1.7rem);max-width:55vw}
+#hud.by-plate:before{content:"";position:absolute;bottom:100%;height:1.7rem;left:50%;border-left:1px solid #fff1d6aa}
+#hud.by-plate:after{content:"";position:absolute;bottom:calc(100% + 1.57rem);width:.34rem;height:.34rem;border-radius:50%;left:calc(50% - .17rem);background:#fff9ec}
+#hud .hint-key{border:1.5px solid #ffb276;color:#ffb276;border-radius:1rem;padding:.06rem .34rem;margin-right:.5rem;font-weight:700}
+#evidence[hidden]{display:none}
+#evidence{
+  position:fixed;bottom:6vh;left:3.8vw;width:min(18rem,92vw);max-height:88vh;overflow:auto;
+  background:#fff2db;color:#092b29;border-radius:.38rem;padding:.72rem .85rem .86rem;
+  box-shadow:0 .3rem 1.25rem #140f0d55;font:500 1rem/1.34 system-ui,sans-serif;
+}
+#evidence .e-head,#evidence .compare{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+#evidence .e-head{font:italic 800 1.18rem Georgia,serif;color:#104e49}
+#evidence .e-head small{font:600 .78rem system-ui,sans-serif;letter-spacing:.06em}
+#evidence button{background:#104e49;color:#fff9ec;border:0;border-radius:.35rem;font:650 1rem system-ui,sans-serif;min-height:2.75rem;width:100%;padding:.54rem .6rem}
+#evidence #put-away{width:2.75rem;background:transparent;color:#104e49;font-size:1.4rem;padding:0}
+#evidence button:focus-visible{outline:3px solid #a34215;outline-offset:2px}
+#evidence .compare{border-bottom:1px dashed #a89778;padding:.58rem 0;font-variant-numeric:tabular-nums}
+#evidence .compare b{font-size:1.12rem}
+#evidence .file-plate{display:grid;justify-items:center;gap:.42rem;background:#163a3a;color:#fff2db;border-radius:.2rem;padding:.72rem .2rem}
+#evidence .file-plate b{background:#fff3d8;color:#112f32;box-shadow:inset 0 0 0 2px #fff3d8,inset 0 0 0 3px #8b816f;padding:.16rem .79rem .25rem;border-radius:.25rem;font:bold 1.52rem monospace;letter-spacing:.06em}
+#evidence p{color:inherit;font:inherit;margin:.6rem 0}
+#evidence #live-plate{font-size:.9rem;color:#375153}
+#evidence #live-plate:empty{display:none}
+#directions{position:fixed;bottom:6vh;left:3.8vw;max-width:92vw;max-height:88vh;overflow:auto}
+#directions p,#directions button{background:rgb(9 25 26 / .94);color:#fff9ec;font:600 1rem/1.3 system-ui,sans-serif;border-radius:.44rem;margin:0;padding:.7rem .9rem;border:0}
+#directions p:before{content:"↱";color:#ffb276;margin-right:.6rem}
+#directions div{display:flex;gap:.4rem;margin:.4rem 0}
+#directions #work{background:#ffb276;color:#092b29}
+#directions button:focus-visible{outline:2px solid #fff9ec;outline-offset:-4px}
+#directions #work:focus-visible{outline-color:#092b29}
+#directions #file{width:100%;font-weight:500}
+@media(prefers-reduced-motion:reduce){#evidence button,#directions button{transition:none}}
+
+/* Suncoast dispatch sheet. Match the paper, headings, tabs and skyline
+   of the approved desk. Only the two coupe calls use that illustration. */
+.skyline{display:none}
+#hud.single-cue .clue{display:block;color:#b6ebda;font-size:.9rem;margin-top:.23rem}
+#board{max-height:94vh;overflow:hidden}
+#board.story-desk{background:#103b3d}
+#board.story-desk #routes{background:none;border:none;margin:0 .7rem;border-radius:0;padding:0;flex-wrap:wrap}
+#board.story-desk #routes button{border-radius:0;color:#eee9d9;font-size:.86rem;border-bottom:3px solid transparent}
+#board.story-desk #routes button.picker{border-color:#ff9a69;background:#164647;color:white}
+#board.story-desk #routes button.road-start{color:#133a38;background:#a5e3ca;border-radius:.26rem}
+#board.story-desk #cases .case-choice:after{color:#086257}
+#board.story-desk #controls:not(:has(>button:nth-child(3))){position:sticky;bottom:-.8rem;background:#ede9db;padding:.4rem 0}
+#board.story-desk #controls button.primary:focus{background:#06473f;color:white}
+#board.story-desk #controls button.armed:focus{background:#6e3627;color:white}
+#board.story-desk #controls button.primary:hover{background:#06473f;color:white}
+#board.story-desk #scroll{padding:.8rem;background:#ede9db;color:#153f40;scrollbar-color:#668781 #ede9db}
+#board.story-desk #ticket{background:#fffcf2;border-radius:.4rem;min-height:0;border:1px solid #c7cec0;margin:0;padding:.7rem .9rem}
+#board.story-desk #ticket :is(#title,#vehicle,.stamp){max-width:none;color:#153f40}
+#board.story-desk #title{font:700 1.54rem/1.12 Georgia,serif;margin:.45rem 0 .22rem}
+#board.story-desk #ticket .art{display:none}
+#board.story-desk.coupe:not(.choosing) .skyline{display:block;margin:-.7rem -.9rem .58rem;width:calc(100% + 1.8rem);height:7.35rem}
+#board.story-desk .standing progress,#board.story-desk .standing progress::-webkit-progress-bar{background:#bdccbe}
+#board.story-desk .standing progress::-webkit-progress-value{background:#086257}
+#board.story-desk #details{--rule:#c7cec0;--sea:#086257;--light:#153f40;--faint:#526460;--orange:#9d3c15;color:#153f40}
+#board.story-desk #details :is(p,span,small,b,strong){color:#153f40}
+#board.story-desk #details .brief{padding:.65rem .3rem}
+#board.story-desk #details :is(.task-note,.account-pair){background:#dfece3;border-color:#086257;padding:.52rem;margin:.42rem 0}
+#board.story-desk #details .account-pair b{font-size:1.15rem;color:#086257}
+#board.story-desk #cases:before{color:#435c58}
+#board.story-desk :is(#controls,#cases) button{background:#fffcf2;color:#153f40;border:1px solid #bdc9bb;border-radius:.35rem}
+#board.story-desk :is(#controls,#cases) button:is(:focus,:hover){box-shadow:inset .24rem 0 #086257;background:#dfece3}
+#board.story-desk #controls button.primary{background:#086257;color:white}
+#board.story-desk #controls button.armed{background:#6e3627;color:#fffcf2}
+#board.story-desk #cases .case-choice{min-height:2.52rem}
+#board :is(button,span,b,strong,p){overflow-wrap:anywhere}
+#board #controls,#board #cases{min-width:0}
+#board :is(#controls,#cases) button{min-width:0}
+@media(max-height:700px),(max-width:530px){
+ #board header,#board footer{padding:.32rem .7rem}
+ #board #routes{flex-wrap:wrap;gap:.05rem}
+ #board #routes button{min-height:1.86rem;padding:.25rem .3rem}
+ #board.story-desk.coupe:not(.choosing) .skyline{display:none}
+ #board.story-desk #scroll{padding:.52rem}
+ #board.story-desk #ticket{padding:.38rem .58rem}
+ #board.story-desk #title{font-size:1.3rem}
+ #board.story-desk #details .brief{padding:.35rem 0}
+ #board #scroll{scroll-padding-block:.4rem}
+ #board #notice{max-height:16vh;overflow:auto}
+}
+@media(max-height:700px) and (min-width:750px){
+ #board{width:min(32rem,65vw);right:2vw}
+ #board.story-desk #controls{position:sticky;bottom:-.52rem;padding:.38rem 0;background:#ede9db}
+ #board.story-desk #controls:has(>button:nth-child(3)){position:static}
+}

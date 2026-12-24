@@ -3,11 +3,11 @@ local active,session,seq=false,0,0
 local function closeDesk(unloaded)
     if not active then return end
     active=false
-    if not unloaded then SendNUIMessage({type="courier-close"}) end
-    SetNuiFocus(false,false)
+    if not unloaded and SendNUIMessage then pcall(SendNUIMessage,{type="courier-close"}) end
+    if SetNuiFocus then pcall(SetNuiFocus,false,false) end
 end
 -- The route owns only the pin returned by waypoint. Never clear a later manual pin.
-local pin,stop,base
+local pin,stop,base,owned
 local street,frame,displayed,phaseKey,app
 local always,away,showUntil=false,true,0
 local function time() return if now then now() else 0 end
@@ -58,6 +58,53 @@ local function trunk(id)
     local ran,yes=pcall(car.door,id,"boot",true)
     if ran and yes then openTrunk=token end
 end
+-- One active delivery blip. Only the server's stage chooses its shape.
+local icons,kind,marked,manual={},nil,false,false
+local function iconFor(stage)
+    if not stage or not map or not map.icon then return nil end
+    if icons[stage]==nil then
+        local ok,h=pcall(map.icon,"courier_"..stage,"ui/"..stage..".png")
+        icons[stage]=if ok and type(h)=="string" and h~="" then h else false
+    end
+    return icons[stage] or nil
+end
+local function forgetIcons()
+    for name,handle in icons do
+        if handle and map and map.icon then pcall(map.icon,"courier_"..name,nil) end
+    end
+    icons={};kind=nil;marked=false
+end
+local function routeMark(list)
+    marked=false
+    if not map or not map.marks then return end
+    if #list==0 then pcall(map.marks,nil);return end
+    local main=list[1]
+    if stop then
+        main.listed=true
+        local handle=iconFor(kind)
+        if handle then
+            main.icon=handle
+            main.colour=if kind=="pickup" then "yellow" else "teal"
+        end
+    end
+    if base and list[#list].label==base.label then list[#list].icon="blip_car" end
+    local ok,kept=pcall(map.marks,list)
+    if not ok or kept==false then
+        -- Old loaders, rejected colours and tight map budgets still get
+        -- the named stop. Clear an obsolete destination if both attempts fail.
+        ok,kept=pcall(map.marks,{{x=main.x,y=main.y,z=main.z,kind="place",label=main.label}})
+        if not ok or kept==false then pcall(map.marks,nil);return end
+    end
+    marked=stop~=nil and kept==true
+end
+
+-- Only an observed different waypoint counts as a detour. The game can
+-- remove a work pin on arrival, which must not prevent the next route.
+local function detour()
+    if not stop or not waypoint then return false end
+    local ok,x,y=pcall(waypoint)
+    return ok and type(x)=="number" and type(y)=="number" and (x-stop.x)^2+(y-stop.y)^2>4
+end
 local function ownRoute()
     if not pin then return false end
     if not waypoint then return true end
@@ -66,23 +113,47 @@ local function ownRoute()
 end
 local function obscured()
     if not away or active then return true end
+    if map and map.is_open then
+        local ok,open=pcall(map.is_open)
+        if ok and open then return true end
+    end
     if IsTitleOverlayOpen then
         local ok,up=pcall(IsTitleOverlayOpen)
         if ok and up then return true end
     end
     return false
 end
+-- Local keyboard hint only. Build 198 has no pad-chord name getter.
+-- Keep the native target picker and all controller actions available.
+local function targetKey()
+    if not input or not input.action_key then return nil end
+    local ok,key=pcall(input.action_key,"target")
+    if not ok or type(key)~="string" or key=="" or #key>16 or key:find("[%c~]") then return nil end
+    if key==" " then return "Space" end
+    return key
+end
+local warnedPhase
 local function showFrame()
     if not frame or not stop then return end
     local moving=frame.phase=="drive" or (not frame.field and not frame.inside)
     local quiet=moving and not always and time()>showUntil and (frame.distance or 0)>125
         and (frame.left or 0)>45 and not frame.recover and ownRoute()
     if obscured() or quiet then
-        if displayed then SendNUIMessage({type="courier-clear"});displayed=false end
+        if displayed then pcall(SendNUIMessage,{type="courier-clear"});displayed=false end
         return
     end
     frame.street=street
-    SendNUIMessage({type="courier-hud",data=frame});displayed=true
+    frame.nav=if ownRoute() then "route" elseif detour() then "personal" elseif marked then "map" else "missing"
+    local packet=table.clone(frame)
+    if packet.hint then
+        packet.hint=string.gsub(packet.hint,"Left Alt or LB %+ Y",function() return targetKey() or "Target" end)
+    end
+    local ok,sent=pcall(SendNUIMessage,{type="courier-hud",data=packet})
+    displayed=ok and sent~=false
+    if not displayed and phaseKey~=warnedPhase then
+        warnedPhase=phaseKey
+        nativeNotice(stop.label,packet.hint or street or "Check your delivery phone")
+    end
 end
 local function recall()
     showUntil=time()+7
@@ -99,17 +170,7 @@ local function draw()
     if base and (not stop or (base.x-stop.x)^2+(base.y-stop.y)^2>36) then
         table.insert(list,{x=base.x,y=base.y,z=base.z,kind="place",listed=true,label=base.label})
     end
-    if map and map.marks then
-        if stop then list[1].listed=true end
-        if base and #list>0 and list[#list].label==base.label then
-            list[#list].icon="blip_car"
-        end
-        local ok,kept=pcall(map.marks,if #list>0 then list else nil)
-        if (not ok or kept==false) and #list>0 then
-            local p=list[1]
-            pcall(map.marks,{{x=p.x,y=p.y,z=p.z,kind="place",label=p.label}})
-        end
-    end
+    routeMark(list)
     setTag("mari",if base and base.open and not stop then base else nil,"Mari",2.1,15)
     setTag("handoff",if stop and stop.ground then stop else nil,if stop and string.find(stop.label,"Ellis") then "Ellis" else "Parts bag",if stop and string.find(stop.label,"Ellis") then 2.1 else 0.9,15)
     if marker and marker.clear then
@@ -121,14 +182,18 @@ local function draw()
 end
 local function clearPin()
     if pin and map and map.waypoint_release then pcall(map.waypoint_release,pin) end
-    pin=nil
+    pin=nil;owned=nil
 end
 local function navigate(destination)
     local pt=destination or stop
     clearPin()
-    if pt and map and map.waypoint and map.waypoint_release then
-        local called,ok,id=pcall(map.waypoint,pt.x,pt.y,pt.z)
-        if called and ok and type(id)=="number" then pin=id end
+    manual=false
+    if pt and map and map.waypoint_release and (map.route or map.waypoint) then
+        local called,ok,id=pcall(map.route or map.waypoint,pt.x,pt.y,pt.z)
+        if (not called or ok==false) and map.route and map.waypoint then
+            called,ok,id=pcall(map.waypoint,pt.x,pt.y,pt.z)
+        end
+        if called and ok and type(id)=="number" then pin=id;owned=pt end
     end
 end
 net.on("coop:pin",function() navigate();recall() end)
@@ -193,26 +258,36 @@ end)
 net.on("coop:route",function(point)
     if motion and (point or motion.action~="give") then finishMotion("route changed") end
     trunk(nil)
+    -- Preserve an existing detour even before the first assignment.
+    manual=point~=nil and detour()
+    if point and not stop and waypoint then
+        local ok,x,y=pcall(waypoint)
+        manual=not ok or (type(x)=="number" and type(y)=="number" and
+            (not owned or (x-owned.x)^2+(y-owned.y)^2>4))
+    end
+    warnedPhase=nil
+    kind=nil
     stop=point;street=roadName(point)
     frame=nil;phaseKey=nil;displayed=false;showUntil=time()+7
     setTag("rear",nil)
     draw()
-    navigate()
-    SendNUIMessage({type="courier-clear"})
+    if not point then forgetIcons() end
+    if manual then clearPin() else navigate() end
+    pcall(SendNUIMessage,{type="courier-clear"})
     if point then
         closeDesk()
-        if not string.find(point.label,"Crew car",1,true) then
-            nativeNotice(point.label,if pin then street or "GPS set" else "Check your map")
-        end
+        if not map or not (map.route or map.waypoint) then nativeNotice(point.label,"Check the delivery map") end
     end
 end)
 net.on("coop:progress",function(data)
     if not stop or type(data)~="table" then return end
-    local key=tostring(data.phase or data.stage)..tostring(data.recover)
+    local key=tostring(data.phase or data.stage)..tostring(data.recover)..tostring(data.arrived)
     if key~=phaseKey then phaseKey=key;showUntil=time()+7 end
     if motion and (data.recover or (motion.hold and (data.atRear==nil or data.phase~=motion.action))) then
         finishMotion("hold cancelled")
     end
+    local stage=if data.stage=="pickup" or data.stage=="delivery" then data.stage else nil
+    if kind~=stage then kind=stage;draw() end
     frame=data
     trunk(if data.field and data.role=="Driver" and (data.phase=="load" or data.phase=="unload")
         and data.atRear~=nil and not data.recover then data.trunk else nil)
@@ -226,18 +301,33 @@ local function request(action,stamp)
     seq+=1
     net.emit("coop:desk",{session=session,seq=seq,action=action,stamp=stamp})
 end
+local function unavailable()
+    closeDesk(true)
+    nativeNotice("Delivery board unavailable","Phone · Vice Life · Start here · Crew or /coop status")
+end
+local function sendDesk(data)
+    local ok,sent=pcall(SendNUIMessage,data)
+    return ok and sent~=false
+end
 local function openDesk()
     if active then request();return end
-    if SetNuiFocus(true,true)==false then return ui.notify("Use /coop status in chat.",4500) end
+    if type(SetNuiFocus)~="function" or type(SendNUIMessage)~="function" then return unavailable() end
+    if IsNuiReady then
+        local ok,ready=pcall(IsNuiReady)
+        if not ok or not ready then return unavailable() end
+    end
+    local ok,taken=pcall(SetNuiFocus,true,true)
+    if not ok or taken==false then return unavailable() end
     active=true;session+=1;seq=0
-    if SendNUIMessage({type="courier-open",session=session})==false then closeDesk(true);return end
+    if not sendDesk({type="courier-open",session=session}) then return unavailable() end
     request()
 end
 register_command("deliveries",openDesk,{help="Open your co-op delivery board",usage="/deliveries"})
 net.on("coop:open",openDesk)
 net.on("coop:sheet",function(s)
     if active and type(s)=="table" and s.session==session and s.seq==seq then
-        if SendNUIMessage({type="courier-state",data=s})==false then closeDesk(true) end
+        s.targetKey=targetKey()
+        if not sendDesk({type="courier-state",data=s}) then unavailable() end
     end
 end)
 RegisterNUICallback("close",function(data,cb)
@@ -255,6 +345,9 @@ RegisterNUICallback("desk",function(data,cb)
 end)
 on("nui_unloaded",function() closeDesk(true) end)
 app=DeliveryPhone.new({
+    controls=function(menu,key)
+        nativeNotice(menu.." · Vice Life",key.." · Target a friend on foot · Back to exit")
+    end,
     gps=function()
         if stop or (base and base.open) then
             navigate(stop or base);recall()
@@ -270,26 +363,22 @@ app=DeliveryPhone.new({
 local function cleanup()
     app.close();trunk(nil)
     stop=nil;base=nil;frame=nil;street=nil;phaseKey=nil
-    setTag("rear",nil);clearPin();draw();closeDesk()
+    setTag("rear",nil);clearPin();draw();forgetIcons();manual=false;closeDesk()
     finishMotion("resource stopping")
 end
 on("resource_stopping",cleanup)
 
 on("resource_started",function()
     net.emit("coop:directory",{})
-    if type(ui.page)=="function" then ui.page({title="Co-op deliveries",rows={
-        {id="parts_yard",label="GPS to Suncoast • Two-player parts run"},
-        {id="delivery_board",label="Open delivery board"},
-        {id="start",label="Start a delivery with your crew"},
-        {id="status",label="Show crew and delivery status"},
-        {id="players",label="List players to invite"},
-        {id="claim",label="Check pending delivery payment"},
-        {id="cancel",label="Cancel the current delivery"},
-    }}) end
 end)
+-- Opening a listing grants no purchase, claim, character change or job.
 on("menu_select",function(id)
     if id=="parts_yard" then return execute("yard") end
     if id=="delivery_board" then return openDesk() end
-    if id=="start" or id=="status" or id=="players" or id=="claim" or id=="cancel" then execute("coop "..id) end
+    if id=="vl_guide" then return nativeNotice("Phone · City Guide","Places & crew → Shops, garages or Sunset for a night out") end
+    if id=="vl_case" then return execute("recovery") end
+    if id=="vl_style" then return execute("wardrobe") end
+    if id=="vl_cars" then return execute("showroom") end
+    if id=="receipt" or id=="status" then execute("coop "..id) end
 end)
 on("resource_stopped",cleanup)

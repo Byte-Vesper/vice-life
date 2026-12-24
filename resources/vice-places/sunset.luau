@@ -3,8 +3,9 @@
 function SecondSunset(api)
     local L=SunsetLane
     local games,member,awake,missing,album,stops={},{},{},{},{},{}
+    local handsets={}
     local invites,tickets,pointers,questions,watching={},{},{},{},{}
-    local store,nell,desk,publish,loadClerk,club
+    local store,nell,desk,publish,loadClerk,club,team
     local generation,routed,goodbyes={},{},{}
     local function nowKey(key)
         for _,p in players() do if p.key==key and api.free(p) then return p end end
@@ -60,7 +61,7 @@ function SecondSunset(api)
         local i=invites[p.key]
         if not i then return end
         local q=same(i.id,i.from)
-        if i.untilTime>now() and i.to==p.id and not current(i.from) and not current(p.key) and together(p,q) then return i,q end
+        if i.untilTime>now() and i.to==p.id and not current(i.from) and not team.occupied(i.from) and not current(p.key) and together(p,q) then return i,q end
         invites[p.key]=nil
     end
     local function discard(key)
@@ -107,7 +108,7 @@ function SecondSunset(api)
             local c=crew(p)
             local near={}
             for _,q2 in players() do
-                if together(p,q2) and not current(q2.key) then table.insert(near,q2) end
+                if together(p,q2) and not current(q2.key) and not team.occupied(q2.key) then table.insert(near,q2) end
             end
             table.sort(near,function(x,y)
                 if c and (x.id==c.partner or y.id==c.partner) then return x.id==c.partner and y.id~=c.partner end
@@ -217,9 +218,14 @@ function SecondSunset(api)
     end
 
     local function choices(p)
+        if store.ready() then
+            local card,bindings=team.card(p)
+            if card then return card,bindings end
+        end
         local v,targets=regular(p)
         if store.ready() and eligible(p) then
             v=club.decorate(p,current(p.key),v)
+            team.lobby(p,v,targets)
         end
         return v,targets
     end
@@ -229,6 +235,11 @@ function SecondSunset(api)
     local function show(p,note)
         if not api.free(p) then return end
         local v,targets=choices(p)
+        local screen=handsets[p.id]
+        if screen and screen.owner==p.key then
+            screen.serial+=1
+            v.handset=screen.id;v.serial=screen.serial
+        end
         v.request_id=safeID()
         v.notice=note
         tickets[p.id]={key=p.key,req=v.request_id,targets=targets,expiry=now()+90,actions=v.actions}
@@ -391,6 +402,7 @@ function SecondSunset(api)
         if not api.free(p) or not valid(d) or not store.ready() then return end
         local k=p.key
         local grant=tickets[id]
+        if d.action:sub(1,4)=="team" then return team.move(p,d,grant,choices,allowed) end
         local s=current(k)
         local sid,rev=booking(s)
         if not grant or grant.key~=k or d.request_id~=grant.req or sid~=d.session or rev~=d.expected_revision or now()>grant.expiry then
@@ -416,7 +428,7 @@ function SecondSunset(api)
         end
         if a=="inviteWalk" or a=="inviteLane" then
             local q=player(tonumber(c))
-            if not together(p,q) or q.key~=grant.targets[c] or current(q.key) or offerFor(q) then return show(p,"Friend unavailable") end
+            if not together(p,q) or q.key~=grant.targets[c] or current(q.key) or team.occupied(q.key) or offerFor(q) then return show(p,"Friend unavailable") end
             discard(k)
             invites[q.key]={from=k,id=id,to=q.id,scene=if a=="inviteWalk" then "diner" else "lane",token=safeID(),untilTime=now()+60}
             api.tell(q.id,"A free outing with "..nick(p),"Face them to accept or use City Guide · 60s")
@@ -431,7 +443,7 @@ function SecondSunset(api)
         elseif a=="pause" then return hold(k)
         elseif a=="route" then
             local pt=stops[c]
-            net.emit(id,"sunset:route",{x=pt.x,y=pt.y,z=pt.z,place=c})
+            net.emit(id,"sunset:route",{handset=handsets[id] and handsets[id].id,ticket=d.request_id,x=pt.x,y=pt.y,z=pt.z,place=c})
             show(p,"Public pin · Close to walk")
             routed[k]=c
             return
@@ -444,13 +456,21 @@ function SecondSunset(api)
         accepted(p,d,s)
     end
 
+    team=PartyLanes({
+        free=api.free,foot=api.foot,point=api.point,dist=api.dist,tell=api.tell,crew=crew,find=nowKey,nick=nick,
+        token=safeID,refresh=refresh,tag=tag,discard=discard,store=function() return store end,
+        legacy=function(p) return current(p.key) or offerFor(p) end,
+        epoch=function(id) return generation[id] or 0 end,paired=current,
+        site=function(p) return onSite(p,"lanes") end,retire=function(id) tickets[id]=nil end,
+    })
     if SunsetStreet then
         SunsetStreet({
-            ready=function() return store and store.ready() end,
+            pier=function() return stops.pier end,
+            team=team,ready=function() return store and store.ready() end,
             watching=function(id) return watching[id]~=nil end,
             bindActivity=api.bindActivity,social=api.social,meetup=api.meetup,foot=api.foot,dist=api.dist,view=choices,free=api.free,point=api.point,tell=api.tell,
             busy=function(p)
-                if current(p.key) then return true end
+                if current(p.key) or team.occupied(p.key) then return true end
                 local c=crew(p)
                 if c and c.busy then return true end
                 local ok,busy=pcall(call,"coop-repo","suncoast_active",p.id)
@@ -473,7 +493,7 @@ function SecondSunset(api)
             end,
             pick=function(p,item,sid,rev)
                 local token=safeID()
-                tickets[p.id]={key=p.key,req=token,targets={[tostring(item.friend)]=item.key},
+                tickets[p.id]={key=p.key,req=token,targets=item.partyTargets or {[tostring(item.friend)]=item.key},
                     expiry=now()+1,actions={item}}
                 intent(p.id,{session=sid,expected_revision=rev,request_id=token,action=item.action,choice=item.choice})
             end,
@@ -497,10 +517,11 @@ function SecondSunset(api)
         end
     end
     local function loaded(rows,cards,places)
-        local byId,owners,books,sites={},{},{},{}
+        local byId,owners,books,sites,lanes={},{},{},{},{}
         for _,row in rows do
             local s=json.decode(row.payload)
             assert(row.id==s.id and s.format==1 and s.rev==row.revision and type(row.receipt)=="string")
+            if s.kind=="party" then table.insert(lanes,s);continue end
             assert(s.a or s.b)
             assert(s.phase=="diner" or s.phase=="menu" or s.phase=="talk" or s.phase=="lane" or s.phase=="pier")
             local r=s.rack
@@ -518,6 +539,7 @@ function SecondSunset(api)
             if titles[row.place] and api.point(pt) and type(pt.heading)=="number" then sites[row.place]=pt end
         end
         games=byId;member=owners;album=books;stops=sites
+        team.load(lanes)
         club.reset();goodbyes={}
         invites={};tickets={};pointers={};questions={};awake={};missing={}
         for key in member do missing[key]=now()+90 end
@@ -527,18 +549,22 @@ function SecondSunset(api)
         for id,k in watching do if same(id,k) then refresh(k,"Read only · Close safely");release(k) end end
     end})
     if net.limit then net.limit("sunset:move",8,2000);net.limit("sunset:read",8,2000) end
-    net.on("sunset:read",function(id)
+    net.on("sunset:read",function(id,data)
         if id<=0 then return end
         local p=player(id)
-        if not api.free(p) then return net.emit(id,"sunset:close",{}) end
+        local h=type(data)=="table" and data.handset
+        if type(h)~="number" or h<1 or h>2147483647 or h%1~=0 then h=nil end
+        handsets[id]=nil
+        if not api.free(p) then return net.emit(id,"sunset:close",{handset=h}) end
+        if h then handsets[id]={id=h,owner=p.key,serial=0} end
         watching[id]=p.key
         show(p)
     end)
     net.on("sunset:move",intent)
     net.on("sunset:away",function(id)
         local k=watching[id]
-        if k then routed[k]=nil;club.away(k) end
-        watching[id]=nil;tickets[id]=nil
+        if k then team.away(k);routed[k]=nil;club.away(k) end
+        watching[id]=nil;tickets[id]=nil;handsets[id]=nil
     end)
     on("target_selected",function(id,t,what)
         local p=player(id)
@@ -547,8 +573,9 @@ function SecondSunset(api)
     end)
     on("resource_stopping",cleanup)
     local function disconnect(id,k)
+        team.disconnect(k)
         for sid,g in goodbyes do if g.id==id then goodbyes[sid]=nil end end
-        tickets[id]=nil;watching[id]=nil;discard(k)
+        tickets[id]=nil;watching[id]=nil;handsets[id]=nil;discard(k)
         club.pause(current(k),k)
         if member[k] and awake[k]==id then hold(k) end
     end
@@ -556,14 +583,18 @@ function SecondSunset(api)
         generation[p.id]=(generation[p.id] or 0)+1
         disconnect(p.id,p.key)
     end)
+    local function closeCard(id)
+        net.emit(id,"sunset:close",{handset=handsets[id] and handsets[id].id})
+    end
     set_interval(1000,function()
         for sid,g in goodbyes do if g.untilTime<now() then goodbyes[sid]=nil end end
+        if store.ready() then team.tick() end
         for key,i in invites do if now()>=i.untilTime then invites[key]=nil;refresh(key,"Invitation expired");refresh(i.from,"Invitation expired") end end
         for id,k in watching do
             local p=same(id,k)
             local c=p and crew(p)
             if not p or (c and c.busy) or p.car~=false then
-                if player(id) and player(id).key==k then net.emit(id,"sunset:close",{}) end
+                if player(id) and player(id).key==k then closeCard(id) end
                 disconnect(id,k)
             end
         end
@@ -571,7 +602,7 @@ function SecondSunset(api)
             local p=same(id,k)
             local c=p and crew(p)
             if not p or (c and c.busy) then
-                if player(id) and player(id).key==k then net.emit(id,"sunset:close",{}) end
+                if player(id) and player(id).key==k then closeCard(id) end
                 disconnect(id,k)
             elseif stops[phasePlace(current(k))] and onSite(p,phasePlace(current(k))) then
                 if routed[k] then release(k) end
@@ -586,7 +617,7 @@ function SecondSunset(api)
         end
         local p=player(id)
         local which=args[1]
-        if not is_admin(id) or not eligible(p) or not titles[which] or next(games) or not store.ready() then return end
+        if not is_admin(id) or not eligible(p) or not titles[which] or next(games) or team.active() or not store.ready() then return end
         if args[2]~="public" and args[2]~="clear" then
             return api.tell(id,"Public stop","Use /sunsetspot "..which.." public only on checked public pavement.")
         end

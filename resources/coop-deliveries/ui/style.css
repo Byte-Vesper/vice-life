@@ -1,4 +1,19 @@
-#panel{width:min(32.5rem,95vw)}
+#panel{width:min(29rem,94vw);right:3vw}
+#panel .ticket{padding:.7rem .88rem}
+#panel .ticket svg{max-width:6.2rem}
+#panel #details .notice{font-size:.97rem}
+#panel #actions button{overflow-wrap:anywhere}
+#panel .crew>div{min-width:0}
+@media (max-height:620px),(max-width:440px){
+  #panel{max-height:96vh}
+  #panel header{padding:.3rem .85rem}
+  #panel .mast span,#panel .ticket svg,#panel .ticket small,#panel .foot b{display:none}
+  #panel .ticket{padding:.45rem .72rem;margin-bottom:.35rem}
+  #panel .ticket h1{font-size:1.18rem}
+  #panel .tabs{margin-bottom:.3rem}
+  #panel .foot{padding:.22rem .8rem}
+}
+@media(prefers-reduced-motion:reduce){#panel button{transition:none}}
 #details,#actions{display:grid;gap:.68rem}
 #actions{margin-top:.78rem}
 #actions:empty{margin:0}
@@ -31,14 +46,57 @@
 @media(max-height:800px){#details,#actions{gap:.52rem}#actions button{min-height:2.46rem}.crew>div{padding:.5rem .68rem}}
 
 #panel:not([hidden])~#road-hud{display:none}
-#road-hud{position:fixed;right:3.4vw;bottom:14vh;width:min(22rem,92vw);padding:.85rem 1rem 1rem;background:#0c292df5;border-radius:.8rem;border:1px solid #51706c;box-shadow:0 .5rem 1.6rem #05111046;pointer-events:none;overflow-wrap:anywhere}
-.road-line{display:flex;align-items:baseline;justify-content:space-between;gap:.65rem}
-#road-hud small{color:var(--sea);letter-spacing:.055em}
-#road-hud h2{margin:.22rem 0;font-size:1.23rem}
-#road-hud p{font-size:.92rem;color:#d5e6df;margin:.26rem 0 0}
-#road-hud .time,#road-hud strong{font:var(--mono);font-size:.94rem;white-space:nowrap;color:var(--orange)}
-#road-hud .gauge{margin-top:.6rem}
-.parts-run{border-left:3px solid var(--orange)!important}
-.parts-run .road-line small{font-size:.73rem}
-.parts-run p{line-height:1.33}
-@media(max-height:720px){#road-hud.parts-run{bottom:9vh;padding:.55rem .85rem .7rem}}
+#road-hud{
+  --stage:#ffb276;display:flex;align-items:center;gap:.7rem;
+  position:fixed;right:3.4vw;bottom:12vh;max-width:min(26rem,93vw);
+  padding:.62rem .83rem;border-radius:.44rem;
+  background:rgb(9 25 26 / .94);color:#fff9ec;pointer-events:none;line-height:1.31;
+  font:normal 1rem/1.31 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+  box-shadow:0 .16rem .55rem #0003;
+}
+#road-hud[hidden]{display:none}
+#road-hud.delivery,#road-hud.confirmed{--stage:#9ce2c4}
+#road-hud .directions{min-width:0;overflow-wrap:anywhere}
+#road-hud .stop-name,#road-hud .instruction{display:block}
+#road-hud .stop-name{color:var(--stage);font-size:.92rem;font-weight:600}
+#road-hud .instruction{font-weight:640}
+#road-hud .metric{margin-left:auto;white-space:nowrap;font-size:1.07rem}
+#road-hud.urgent .stop-name{color:#ffb276}
+.map-symbol{flex:0 0 1.5rem;height:1.5rem;background:var(--stage);mask:center/contain no-repeat url("pickup.png")}
+.delivery .map-symbol{mask-image:url("delivery.png")}
+
+/* Route manifest and private payment slip */
+#panel .tabs button[aria-pressed=true]{background:#a5e6cb;color:#0d302f}
+#panel .ticket{border-radius:.42rem}
+#panel .stop:not(.done,.next){padding:.58rem .68rem;background:#fbefd0;border-radius:.4rem;color:#102c30;grid-template-columns:2rem minmax(0,1fr)}
+#panel .stop:not(.done,.next) small{color:#26534d}
+#panel .stop:not(.done,.next) span{background:#104e49;color:#fff2db}
+#panel .stop.next,#panel .stop.done{padding-inline:.65rem;grid-template-columns:2rem minmax(0,1fr)}
+#panel .directions{color:#b8d7ce;font-size:.88rem;order:2}
+#panel .stub{border-top:5px solid #f9b46e;border-radius:.36rem;padding:.82rem 1rem;font-variant-numeric:tabular-nums}
+#panel .stub h2{color:#854223}
+#panel[data-pay=settled] .stub{border-color:#97e4c8}
+#panel[data-pay=settled] .stub h2{color:#104e49}
+#panel[data-section=receipt] .ticket{background:none;color:#fff1d6;padding-block:0}
+#panel[data-section=receipt] .ticket :is(small,svg){display:none}
+#panel[data-section=receipt] .ticket p{color:#bad8d0}
+#panel #details>*{min-width:0}
+#panel .line{flex-wrap:wrap}
+#panel .line strong{font-variant-numeric:tabular-nums}
+@media(max-height:660px){
+ #panel{width:min(29rem,62vw)}
+ #panel .mast svg{width:1.85rem;height:1.8rem}
+ #panel .mast strong{font-size:1.15rem}
+ #panel #close{min-height:1.7rem;width:1.75rem;height:1.75rem}
+ #panel .tabs button,#panel #actions button,#panel .foot button{padding:.28rem .43rem;min-height:1.88rem}
+ #panel #details,#panel #actions{gap:.35rem}
+ #panel .stop:not(.done,.next),#panel .crew>div,#panel .notice{padding:.34rem .45rem}
+ #panel #details .notice{font-size:.88rem}
+ #panel .stop strong{font-size:.99rem}
+ #panel .stub .line{margin:.26rem 0;padding:.42rem 0}
+ #panel .metrics{margin:0;padding:.32rem .56rem}
+ #panel .metrics strong{font-size:1.05rem}
+ #panel .crew .line,#panel .crew strong{font-size:.95rem}
+ #panel #sheet{scroll-padding:.45rem}
+}
+@media(max-width:520px){#panel{width:94vw}}

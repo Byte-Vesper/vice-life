@@ -1,0 +1,29 @@
+*{box-sizing:border-box}body{margin:0;background:transparent;pointer-events:none}
+[hidden]{display:none!important}
+aside{position:fixed;right:3vw;top:6vh;width:min(333px,94vw);background:#fff5dd;color:#183b38;
+  border-radius:15px;overflow:hidden;box-shadow:0 10px 30px #09212255;font:600 15px/1.35 "Segoe UI",sans-serif}
+header,footer,main div>div{display:flex;align-items:center;justify-content:space-between}
+header,footer{background:#154b46;color:#ffefd1;font:700 12px/1.4 Consolas,monospace;padding:12px 16px}
+header svg{width:34px}header strong{font:italic bold 23px Georgia,serif;margin:0 auto 0 8px}header span{color:#99e3c8;letter-spacing:1px;text-transform:uppercase}
+main{padding:15px 17px}h1{margin:0 0 9px;font:700 24px/1.15 Georgia,serif;letter-spacing:-.5px}
+main div>div{padding:6px 0}main strong{font:700 21px/1.2 Consolas,monospace}
+#sum{border-top:1px dashed #b59e71;margin-top:4px;color:#146451}#sum strong,#price{font-size:26px}
+p{margin:7px 0 0;color:#325552;font-size:14px}#tag,figure{margin:0;background:#f5e3ba;border-radius:9px;overflow:hidden}
+#tag{padding:6px 12px 11px}figure svg{width:100%;display:block}figcaption{padding:8px 10px;font-size:14px}
+#coat.off{display:none}footer{color:#cceddd;padding:9px 16px}
+@media(max-height:490px){aside{top:2vh}figure svg{height:100px}main{padding:10px 15px}}
+
+aside{width:min(21rem,94vw);font-size:max(.94rem,15px);font-variant-numeric:tabular-nums}
+aside h1{font-size:1.36rem}
+aside p{font-size:max(.9rem,14px);overflow-wrap:anywhere}
+aside header,aside footer{font-size:max(.74rem,12px);flex-wrap:wrap;gap:.22rem}
+aside #label{background:#9ce2c4;color:#103c36;padding:.23rem .47rem;border-radius:.25rem}
+aside.sample header,aside.sample footer{background:#432d46;color:#fff1d6}
+aside.sample #label{background:#ffd078;color:#37243d}
+aside.sample main{background:#fff2d9;border-top:4px dashed #b36f46}
+aside.partial p{border-left:3px solid #ba642f;padding-left:.56rem;color:#773413}
+aside main div>div{gap:.26rem;flex-wrap:wrap}
+aside main strong{overflow-wrap:anywhere;max-width:100%}
+@media(max-height:620px){aside{top:3vh}aside header,aside footer{padding:.38rem .66rem}aside main{padding:.5rem .75rem}aside main div>div{padding:.2rem 0}figure svg{height:125px}}
+
+aside h1,#shop-name{overflow-wrap:anywhere}#shop-name{font-size:.87rem;color:#385652}

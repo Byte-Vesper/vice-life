@@ -42,9 +42,9 @@ end
 register_command("suncoastfield",function(src,args)
     if src<=0 then
         print(shift.owners.status())
-        if shift.sunday.busy() then return print("Suncoast 0.13 • Sunday counter busy • no car assigned") end
+        if shift.sunday.busy() then return print("Suncoast 0.14 dev • Sunday counter busy • no car assigned") end
         local r=field.run
-        return print("Suncoast 0.13 • "..(if r then "stage "..r.stage.." • object "..tostring(r.object or "none") else "idle, no assigned car").." • simulated fees")
+        return print("Suncoast 0.14 dev • "..(if r then "stage "..r.stage.." • object "..tostring(r.object or "none") else "idle, no assigned car").." • simulated fees")
     end
     if shift.sunday.busy() then return chat(src,"Use /recovery to finish or leave the Sunday counter first.") end
     if jobActive() then return chat(src,"The recovery board controls this run. Open /recovery. Field commands are paused.") end
@@ -170,7 +170,7 @@ SELECT anchor, after_desk AS boundary, after_trail AS track, after_valet AS gate
 ORDER BY anchor, boundary, track, gate, desk, id LIMIT 32]]
 local function readSlips(yard,desk,trail,valet,night)
     db.all(historySQL,{yard,desk,trail,valet,night},function(rows,problem)
-        if problem or type(rows)~="table" then return print("Suncoast 0.13 • Could not read slips. Dispatch paused.") end
+        if problem or type(rows)~="table" then return print("Suncoast 0.14 dev • Could not read slips. Dispatch paused.") end
         for _,row in rows do
             local parsed,rec=pcall(json.decode,row.payload)
             local inquiry,intercept,glove,key=row.desk==1,row.desk==2,row.desk==3,row.desk==4
@@ -179,7 +179,7 @@ local function readSlips(yard,desk,trail,valet,night)
                 or (glove and (row.anchor~=yard or row.boundary~=desk or row.track~=trail or row.id<=valet))
                 or (key and (row.anchor~=yard or row.boundary~=desk or row.track~=trail or row.gate~=valet or row.id<=night))
                 or (not inquiry and not intercept and not glove and not key and row.id<=yard) then
-                return print("Suncoast 0.13 • Slip data needs review. Dispatch paused.")
+                return print("Suncoast 0.14 dev • Slip data needs review. Dispatch paused.")
             end
             rec.seq=row.id
             if inquiry then desk=row.id;rec.id="D-"..row.id
@@ -193,7 +193,7 @@ local function readSlips(yard,desk,trail,valet,night)
         if #rows==32 then return readSlips(yard,desk,trail,valet,night) end
         shift.ready=true;shift.publish()
         shift.sunday.load(shift.owners.load)
-        print("Suncoast 0.13 • Dispatch ready • Last return #"..yard.." • Last stand-down D-"..desk.." • Last Specialist S-"..trail.." • Last Professional P-"..valet.." • Last Elite K-"..night.." • simulated fees • no automatic spawns")
+        print("Suncoast 0.14 dev • Dispatch ready • Last return #"..yard.." • Last stand-down D-"..desk.." • Last Specialist S-"..trail.." • Last Professional P-"..valet.." • Last Elite K-"..night.." • simulated fees • no automatic spawns")
     end)
 end
 db.transaction({
@@ -204,6 +204,6 @@ db.transaction({
     "CREATE TABLE IF NOT EXISTS valet_slips(id INTEGER PRIMARY KEY AUTOINCREMENT,anchor INTEGER NOT NULL,after_desk INTEGER NOT NULL,after_trail INTEGER NOT NULL,payload TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS night_slips(id INTEGER PRIMARY KEY AUTOINCREMENT,anchor INTEGER NOT NULL,after_desk INTEGER NOT NULL,after_trail INTEGER NOT NULL,after_valet INTEGER NOT NULL,payload TEXT NOT NULL)"
 },function(ok,err)
-    if not ok or err then return print("Suncoast 0.13 • Slip storage unavailable. Dispatch paused.") end
+    if not ok or err then return print("Suncoast 0.14 dev • Slip storage unavailable. Dispatch paused.") end
     readSlips(0,0,0,0,0)
 end)

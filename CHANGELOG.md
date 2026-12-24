@@ -1,5 +1,15 @@
 # Vice Life releases
 
+## 0.35.0-alpha.32 · City Guide
+
+24 December 2026 · FasterMP build 198 · Public testing release
+
+- Open work, places or personal activities from one Vice Life page in F3. Compare ten café and market specials for two without replacing either player's GPS.
+- Carry forward the after-hours activities, shared outings, Suncoast recovery updates and new delivery markers since Alpha 27.
+- Offer free coffee and save an optional fitting-room destination. Meal prices are examples. The checkout code requires a service with durable itemized receipts. No payment adapter or simulated bank is included.
+- Include the optional Lunch for six walk with no public coordinates. It stays closed until the operator prepares a site. This replaces the earlier local practice setup.
+- Tested with disposable players on build 198. Physical locations, native controls and two-PC play still need an in-game check.
+
 ## 0.30.0-alpha.27 · Pick me up
 
 City Guide 0.11.0 adds a lift for two off-duty delivery partners. A rider chooses a public stop and shares one pickup point. The driver can decline or accept. After both sit in the same stopped car, the driver’s route changes to the chosen destination. Existing meetup arrivals finish the trip on foot. No fare, car spawning or saved location history.

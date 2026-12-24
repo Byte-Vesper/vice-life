@@ -1,6 +1,6 @@
 description = "Vice Life • Two-player cooperative deliveries"
-version = "1.8.0"
+version = "1.9.0-dev"
 server_scripts = ["config.luau", "yard.luau", "server.luau"]
 client_scripts = ["sunrise.luau", "mobile.luau", "client.luau"]
 ui_page = "ui/index.html"
-files = ["ui/vice.css", "ui/keys.js", "ui/index.html", "ui/style.css", "ui/menu.js"]
+files = ["ui/vice.css", "ui/keys.js", "ui/index.html", "ui/style.css", "ui/menu.js", "ui/pickup.png", "ui/delivery.png"]

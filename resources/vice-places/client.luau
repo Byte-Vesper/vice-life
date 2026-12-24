@@ -26,8 +26,9 @@ end
 net.on("places:route",function(s)
     release()
     local routed,marked=false,false
-    if map and map.waypoint and map.waypoint_release then
-        local ran,ok,id=pcall(map.waypoint,s.x,s.y,s.z)
+    if map and (map.route or map.waypoint) and map.waypoint_release then
+        local ran,ok,id=pcall(map.route or map.waypoint,s.x,s.y,s.z)
+        if (not ran or not ok) and map.route and map.waypoint then ran,ok,id=pcall(map.waypoint,s.x,s.y,s.z) end
         if ran and ok and type(id)=="number" then pin=id;routed=true end
     end
     if map and map.marks then
@@ -50,26 +51,52 @@ net.on("places:endRoute",function(data)
     if not selected or (not data.reset and selected.key~=data.key) then return end
     release()
     if data.changed then notice("Shop directions changed","Select the stop again in City Guide.") end
-    if data.arrived and not roomBusy() then
-        notice(data.name,if data.kind=="market" or data.kind=="cafe" then "On foot · Face a friend for coffee or use Home & food" elseif data.kind=="salon" then "Go inside · Follow the chair prompt" elseif data.staff then "You’re here · Talk to the clerk" elseif data.door then "You’re here · Target the entrance" else "You’re here · City Guide → Visit this stop")
+    if data.arrived and not data.paired and not roomBusy() and not data.door and not data.staff then
+        local line=if data.kind=="market" or data.kind=="cafe" then "Face a friend for coffee" elseif data.kind=="salon" then "Follow the barber chair prompt" else "City Guide · Visit this stop"
+        if ui and ui.notify then ui.notify(data.name.." · "..line,2600) else notice(data.name,line) end
     end
 end)
+-- Local keyboard hint only. Build 198 has no pad-chord name getter.
+-- Keep the native target picker and all controller actions available.
+local function targetKey()
+    if not input or not input.action_key then return nil end
+    local ok,key=pcall(input.action_key,"target")
+    if not ok or type(key)~="string" or key=="" or #key>16 or key:find("[%c~]") then return nil end
+    if key==" " then return "Space" end
+    return key
+end
+-- A marked block may be centred over a roof. Only labelled staff and
+-- measured entrances get a cue in the world. Never turn map Z into ground.
+local lastShop,lastWords
 local function clearStop()
     if zone then pcall(target.remove,zone);zone=nil end
     if label and label.clear then pcall(label.clear,"counter") end
+    lastShop=nil;lastWords=nil
 end
 local function approach(s)
-    clearStop()
-    -- A shop block can be centred inside a building. Only a surveyed
-    -- point has a world-space prompt. Never borrow the visitor's height.
-    if roomBusy() or not s or not (s.staff or s.door) then return end
-    local words=if s.kind=="dealer" then "Browse showroom" else "Try on a look"
-    if label and label.set then
-        pcall(label.set,"counter",{text=words,x=s.x,y=s.y,z=s.z,range=16,height=if s.staff then 2.2 else 1.15,size=0.95})
+    if stopped or roomBusy() or not s or not (s.staff or s.door) then
+        if lastShop then clearStop() end
+        return
     end
-    if s.door and not s.staff and target and target.add then
+    if not away or (IsNuiFocused and IsNuiFocused()) then
+        if lastWords and label and label.clear then pcall(label.clear,"counter") end
+        lastWords=nil
+        return
+    end
+    local words=if s.kind=="dealer" then "Browse showroom" else "Free fitting"
+    -- Clerks use the native interaction, not the zone's Target binding.
+    local key=if s.door and not s.staff then targetKey() else nil
+    local line=if key then key.." · "..words else words
+    if lastShop==s and line==lastWords then return end
+    if lastShop~=s then clearStop() end
+    lastShop=s;lastWords=line
+    if not zone and s.door and not s.staff and target and target.add and target.remove then
         local ok,n=pcall(target.add,{kind="zone",zone={x=s.x,y=s.y,z=s.z,radius=1.8},distance=4,label=words})
         if ok and type(n)=="number" then zone=n end
+    end
+    if label and label.set then
+        if not s.staff and not zone then line="City Guide · Visit this stop" end
+        pcall(label.set,"counter",{text=line,x=s.x,y=s.y,z=s.z,range=4,height=if s.staff then 2.2 else 1.15,size=1})
     end
 end
 if StreetView then
@@ -79,18 +106,14 @@ if StreetView then
         elseif not stopped then approach(nearby) end
     end
 end
-local warned={}
 net.on("places:near",function(data)
     nearby=data.shop
     if visitPending and (not nearby or visitPending.key~=nearby.key) then visitPending=nil end
-    if not nearby or roomBusy() then clearStop();return end
+    -- Passing a shop never queues a five-second card or takes focus.
+    if lastShop then clearStop() end
     approach(nearby)
-    if selected and selected.key==nearby.key and not nearby.staff and not nearby.door then return end
-    if not warned[nearby.key] or now()-warned[nearby.key]>=45 then
-        warned[nearby.key]=now()
-        notice(nearby.name,if nearby.staff then "Talk to the clerk or use City Guide" elseif nearby.door then "Target the entrance or use City Guide" else "On foot · City Guide → Visit this stop")
-    end
 end)
+local checkStopAt=0
 local function requestVisit(key)
     if roomBusy() then return end
     if not nearby or (key and nearby.key~=key) then return notice("Find a shop","Stand still on foot in a shop block.") end
@@ -141,6 +164,12 @@ end)
 net.on("places:closet",function()
     if away and not (IsNuiFocused and IsNuiFocused()) then closetGrant=now()+1.5 end
 end)
+local function busy()
+    if not away then return true end
+    if IsTitleOverlayOpen and IsTitleOverlayOpen() then return true end
+    if IsNuiFocused and IsNuiFocused() then return true end
+    return input and input.overlay_busy and input.overlay_busy()
+end
 local pickup
 local function retrieve(ticket,slot,name)
     pickup={ticket=ticket,slot=slot,name=name,expires=now()+12,sent=false}
@@ -149,18 +178,29 @@ net.on("places:retrieve",function(data)
     local p=pickup
     if not p or not p.sent or now()>p.expires or p.ticket~=data.ticket or data.slot~=p.slot or p.name~=data.name then return end
     pickup=nil
-    if not away or (IsNuiFocused and IsNuiFocused()) or not p.name:match("^[%w _%-]+$") then return end
+    if busy() or not p.name:match("^[%w _%-]+$") then return end
     execute("garage "..p.name)
     notice("Garage requested","Check Online’s reply in chat.")
 end)
 guide=CityPhone.new({visit=requestVisit,ask=ask,save=save,closet=closet,retrieve=retrieve,
+    garagePending=function() return pickup~=nil end,
     cancelPending=function() pickup=nil;closetPending=nil end})
-local function busy()
-    if not away then return true end
-    if IsTitleOverlayOpen and IsTitleOverlayOpen() then return true end
-    if IsNuiFocused and IsNuiFocused() then return true end
-    return input and input.overlay_busy and input.overlay_busy()
-end
+local seenArrival=false
+net.on("places:arrival",function()
+    if seenArrival or stopped then return end
+    seenArrival=true
+    if nearby or selected or roomBusy() or busy() or (map and map.is_open and map.is_open()) then return end
+    if phone and phone.state then
+        local ok,n=pcall(phone.state)
+        if not ok or n~=-1 then return end
+    end
+    local label="Menu"
+    if input and input.action_key then
+        local ok,k=pcall(input.action_key,"spawn")
+        if ok and type(k)=="string" and k~="" and #k<=12 and not k:find("[%c~]") then label=if k==" " then "Space" else k end
+    end
+    -- The compact direction already owns the arrival hint.
+end)
 net.on("places:model",function(data)
     local r=matchRequest
     if not r or data.seq~=r.seq or data.object~=r.object then return end
@@ -173,11 +213,20 @@ net.on("places:model",function(data)
 end)
 on("phone_state",function(n)
     away=n==-1
-    if not away then matchRequest=nil end
+    approach(nearby)
+    if not away then
+        matchRequest=nil
+        -- Reopening the phone after the request went out voids its grant.
+        if pickup and pickup.sent then pickup=nil end
+    end
     if n==13 or n==0 or n==4 then visitPending=nil;pickup=nil;closetPending=nil end
 end)
 local nextCheck=0
 on("tick",function()
+    if nearby and now()>=checkStopAt then
+        checkStopAt=now()+0.35
+        approach(nearby)
+    end
     if matchRequest and now()>matchRequest.expires then
         matchRequest=nil
         if not busy() and not roomBusy() then notice("Showroom","No catalog reply. Try again beside the car.") end
@@ -258,7 +307,11 @@ on("resource_started",function()
     end
 end)
 on("target_check",function(id,what)
+    if CornerPickup and CornerPickup.owns(id) then return CornerPickup.allowed(id,what) end
+    if PalmaTarget and PalmaTarget.owns(id) then return PalmaTarget.allowed(id,what) end
+    if AwningTarget and AwningTarget.owns(id) then return AwningTarget.allowed(id,what) end
     if StreetView and StreetView.owns(id) then return StreetView.allowed(id,what) end
+    if zone and id==zone and (not away or (IsNuiFocused and IsNuiFocused())) then return false end
     if roomBusy() and (id==zone or id==inspection or id==browseTarget or id==doorTarget or id==secondTarget) then return false end
     if browseTarget and id==browseTarget then
         return not matchRequest and not grant and away and what.kind=="car" and type(what.car)=="number"
@@ -267,6 +320,9 @@ on("target_check",function(id,what)
     return true
 end)
 on("target_selected",function(id,what)
+    if CornerPickup and CornerPickup.owns(id) then return CornerPickup.pick(id,what) end
+    if PalmaTarget and PalmaTarget.owns(id) then return PalmaTarget.pick(id,what) end
+    if AwningTarget and AwningTarget.owns(id) then return AwningTarget.pick(id,what) end
     if StreetView and StreetView.pick(id,what) then return end
     if roomBusy() then return end
     if browseTarget and id==browseTarget and what.kind=="car" and type(what.car)=="number" then
@@ -280,7 +336,7 @@ on("target_selected",function(id,what)
         return ask({action="living",verb="doorstep",token=token})
     end
     if doorTarget and id==doorTarget and what.kind=="zone" then return closet() end
-    if zone and id==zone and what.kind=="zone" and nearby and nearby.door then ask({action="visit",key=nearby.key,door=true})
+    if zone and id==zone and away and not (IsNuiFocused and IsNuiFocused()) and what.kind=="zone" and nearby and nearby.door then ask({action="visit",key=nearby.key,door=true})
     elseif inspection and id==inspection and what.kind=="car" then inspect(what.car) end
 end)
 local function cleanup()
@@ -293,3 +349,39 @@ local function cleanup()
 end
 on("resource_stopping",cleanup)
 on("resource_stopped",cleanup)
+
+-- F3 opens the City Guide list directly even if the game phone is unavailable.
+-- The original resource remains the only writer of public GPS routes.
+local board,allowed=nil,{}
+local boardSeq=700000000
+provide("guide_board",function(kind,key,view)
+    if invoking()~="vice-evening" or stopped then return false end
+    if kind=="list" then
+        boardSeq+=1;board={seq=boardSeq,view=view,expires=now()+10};allowed={}
+        ask({action="directory",seq=boardSeq})
+        return true
+    end
+    if kind=="route" and board and board.view==view and now()<board.expires and allowed[key] then
+        board=nil;allowed={}
+        ask({action="route",key=key})
+        return true
+    end
+    return false
+end)
+net.on("places:directory",function(d)
+    if not board or d.seq~=board.seq or now()>=board.expires then return end
+    local items={}
+    board.expires=now()+90
+    for _,group in {d.locations or {},d.services or {}} do
+        for _,s in group do
+            if type(s.key)=="string" and type(s.name)=="string" then
+                allowed[s.key]=not d.busy
+                table.insert(items,{key=s.key,name=s.name,kind=s.kind,distance=s.distance,locked=d.busy,sample=s.sample})
+            end
+        end
+    end
+    table.sort(items,function(a,b)
+        return if a.distance==b.distance then a.key<b.key else a.distance<b.distance
+    end)
+    pcall(call,"vice-evening","guide_result",board.view,items)
+end)

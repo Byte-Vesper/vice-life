@@ -79,15 +79,16 @@ function SuncoastField.new(api)
     end
     -- Only a player surveying their own feet can be excluded. The actual
     -- spawn always checks everyone again, including the host.
-    local function clearance(at,excludeId)
-        local nearest,kind,unknown=CLEARANCE,nil,nil
+    local function clearance(at,excludeId,returnBay)
+        local radius=if returnBay then 4 else CLEARANCE
+        local nearest,kind,unknown=radius,nil,nil
         local function measure(pos,label)
             if not point(pos) then unknown=unknown or label;return end
             local d=distance(at,pos)
             if d<nearest then nearest=d;kind=label end
         end
         for _,q in api.players() do
-            if q.zone==0 and (not excludeId or q.id~=excludeId) then measure(q.pos,"player") end
+            if q.zone==0 and (not excludeId or q.id~=excludeId) and not (returnBay and member(q.key)) then measure(q.pos,"player") end
         end
         for _,o in api.objects() do
             if o.zone~=0 then continue end
@@ -102,6 +103,10 @@ function SuncoastField.new(api)
                 end
             end
             measure(o.pos,describe(o))
+        end
+        if returnBay then
+            if kind or unknown then return false,"Blue bay blocked or unverified. Leave 4 m clear and check again." end
+            return true
         end
         if kind then
             return false,string.format("Red spot blocked by %s %.1f m away (need %.0f m clear). Wait for it to pass or move just the target.",kind,nearest,CLEARANCE)

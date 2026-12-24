@@ -18,6 +18,8 @@ local function still(p)
     return free(p) and metres(p.velocity,{x=0,y=0,z=0})<=0.45
 end
 local function foot(p) return still(p) and p.car==false end
+if AwningDispatch then AwningDispatch({free=free,foot=foot,dist=metres}) end
+local palma
 local function crew(id)
     local ok,result=pcall(call,"coop-deliveries","city_crew",id)
     return if ok and type(result)=="table" then result else {}
@@ -64,7 +66,7 @@ local function syncStaff(shop)
         local ok,id=pcall(npc.create,{model=if dealer then "2c03011a2e8361ca" else "cd5b239e95b81aca",
             name=if food then "Counter host" elseif dealer then "Sales desk" else "Stylist",x=location.x,y=location.y,z=location.z,
             heading=location.heading,zone=0,invincible=true,frozen=true,
-            interact=if food then "Take two coffees · Free" elseif dealer then "Browse the showroom" else "Try on a look"})
+            interact=if food then "Take two coffees · Free" elseif dealer then "Browse the showroom" else "Free fitting"})
         if ok and type(id)=="number" and id>0 then actors[k]={id=id,location=location} end
     end
 end
@@ -157,10 +159,27 @@ local function atStop(p,s)
     local at=s.desk or s.door
     return not at or metres(p.pos,at)<=6
 end
+if PalmaDispatch then
+    palma=PalmaDispatch({free=free,foot=foot,dist=metres,
+        idle=function(p)
+            return crew(p.id).busy==false and not (activityBusy and activityBusy(p))
+                and not (wanted and wanted.get and (wanted.get(p.id) or 0)>0)
+        end,
+        lot=function(p,q)
+            local s=nearest(p,"dealer",true)
+            if s and atStop(p,s) and atStop(q,s) then return s.key end
+        end})
+end
 local serial=0
 local function dropTrip(v)
     local t=v.trip
     if t then t.closed=true;v.trip=nil end
+end
+-- A café invitation is independent of employment. If either player is in
+-- a crew, it must be this pair. An unavailable crew read is not consent.
+local function coffeePair(p,q,c,other)
+    if not free(p) or not free(q) or p.key==q.key or c.busy~=false or other.busy~=false then return false end
+    return (not c.partner and not other.partner) or (c.partner==q.id and other.partner==p.id)
 end
 -- A meetup shares stop-level arrivals only. Both crew links must still agree.
 local function tripFor(p,v,c)
@@ -171,8 +190,11 @@ local function tripFor(p,v,c)
     local w=id and visitors[id]
     local other=id and crew(id)
     if t.closed or now()>t.expires or not index[t.key] or not free(q) or not w or w.key~=q.key
-        or w.trip~=t or v.destination~=t.key or w.destination~=t.key or c.partner~=id or c.busy
-        or not other or other.partner~=p.id or other.busy then dropTrip(v);return end
+        or w.trip~=t or v.destination~=t.key or w.destination~=t.key or not other
+        or (t.coffee and not coffeePair(p,q,c,other))
+        or (not t.coffee and (c.partner~=id or c.busy or other.partner~=p.id or other.busy)) then
+        dropTrip(v);return
+    end
     return t,q
 end
 local function inspectOffer(p,v,c)
@@ -191,7 +213,11 @@ local function browse(p,v,data)
     local sheet={seq=data.seq,locations={},paired=c.partner~=nil,busy=c.busy==true,parked=v.park~=nil}
     if lifts then sheet.lift=lifts.info(p,v) end
     local invite=inspectOffer(p,v,c)
-    if invite then sheet.invite=invite.name;sheet.token=v.offer.token end
+    if invite then
+        sheet.invite=invite.name;sheet.token=v.offer.token
+        -- Display only. Acceptance still checks the live offer and crew.
+        sheet.inviteFor=math.max(0,v.offer.untilTime-now())
+    end
     for _,shop in directory do
         local s=view(shop)
         s.distance=math.floor(metres(s,p.pos,true)+0.5)
@@ -199,7 +225,7 @@ local function browse(p,v,data)
     end
     sheet.services={}
     for _,s in CityServices do
-        local pt=view(s);pt.distance=math.floor(metres(s,p.pos,true)+0.5)
+        local pt=view(s);pt.sample=CityFoodSample(s);pt.distance=math.floor(metres(s,p.pos,true)+0.5)
         table.insert(sheet.services,pt)
     end
     table.sort(sheet.services,function(a,b) return a.distance<b.distance end)
@@ -278,21 +304,25 @@ local function visit(p,s,exactOnly)
     if crew(p.id).busy then return tell(p.id,"Delivery in progress","Finish the run before shopping.") end
     net.emit(p.id,"places:open",{kind=s.kind,place=s.name,key=s.key})
 end
-local function pin(p,v,s)
-    if not s then return tell(p.id,"Location changed","Refresh City Guide.") end
-    if crew(p.id).busy then return tell(p.id,"Delivery GPS kept","Finish your delivery first.") end
-    if lifts then lifts.stop(p.id) end
+local function setPin(p,v,s,meeting)
     v.liftChoice=nil
     if v.destination~=s.key then dropTrip(v);v.offer=nil end
     v.privatePin=nil;v.parkingRoute=nil;v.destination=s.key;v.route=s.key;v.anchor=s.desk or s.door;v.settled=nil
     local dest=view(s)
-    if lifts then dest.lift=lifts.info(p,v) end
+    dest.sample=CityFoodSample(s)
+    if lifts and not meeting then dest.lift=lifts.info(p,v) end
     net.emit(p.id,"places:route",dest)
     return true
 end
-local function linkTrip(id,from,v,w,s)
+local function pin(p,v,s)
+    if not s then return tell(p.id,"Location changed","Refresh City Guide.") end
+    if crew(p.id).busy then return tell(p.id,"Delivery GPS kept","Finish your delivery first.") end
+    if lifts then lifts.stop(p.id) end
+    return setPin(p,v,s)
+end
+local function linkTrip(id,from,v,w,s,coffee)
     dropTrip(v);dropTrip(w)
-    local t={other={[id]=from,[from]=id},key=s.key,expires=now()+900,seen={}}
+    local t={other={[id]=from,[from]=id},key=s.key,expires=now()+900,seen={},coffee=coffee}
     v.trip=t;w.trip=t
 end
 if CityLift then
@@ -339,8 +369,39 @@ local function addressPin(p,v,pt,bay)
     v.privatePin={owner=lodge.owner(p),pt=pt,key=key}
     net.emit(p.id,"places:route",{kind="home",name=name,x=pt.x,y=pt.y,z=pt.z,key=key})
 end
+-- Suggest a public café only when neither player has directions in use.
+-- Keep the stop server-side until the named guest accepts face-to-face.
+local function canPlan(p)
+    local v=identity(p)
+    if v.route or v.privatePin or v.parkingRoute or (v.offer and now()<=v.offer.untilTime)
+        or (v.trip and not v.trip.closed and not v.trip.done and now()<v.trip.expires)
+        or (lifts and lifts.active(p.id)) or (activityBusy and activityBusy(p)) then return false end
+    return true
+end
+local function coffeeStop(p,q)
+    if not foot(p) or not foot(q) or metres(p.pos,q.pos)>4
+        or not coffeePair(p,q,crew(p.id),crew(q.id)) or not canPlan(p) or not canPlan(q) then return end
+    local best,d=nil,math.huge
+    for _,s in CityServices do
+        if s.kind~="cafe" or index[s.key]~=s then continue end
+        if atStop(p,s) or atStop(q,s) then return end
+        local range=metres(p.pos,s.desk or s,true)
+        if range<d then best=s;d=range end
+    end
+    return best
+end
+local function coffeeTrip(p,q,key)
+    local s=coffeeStop(p,q)
+    if not s or s.key~=key then return end
+    local v,w=identity(p),identity(q)
+    -- Both checks and both writes run in this single server callback.
+    setPin(p,v,s,true);setPin(q,w,s,true)
+    linkTrip(p.id,q.id,v,w,s,true)
+    for _,id in {p.id,q.id} do tell(id,s.name,"Coffee run · Meet on foot. No job or fare.") end
+end
 if Sundial then
-    lodge=Sundial({point=point,free=free,dist=metres,foot=foot,crew=crew,tell=tell,driver=driver,route=addressPin})
+    lodge=Sundial({busy=function(p) return activityBusy and activityBusy(p) end,palma=palma,point=point,free=free,dist=metres,foot=foot,crew=crew,tell=tell,driver=driver,route=addressPin,
+        coffeeStop=coffeeStop,coffeeTrip=coffeeTrip})
 end
 -- Look up one actual car, never a client-supplied model, price or command.
 local function browseCar(p,v,data)
@@ -517,7 +578,16 @@ on("npc_interact",function(id,n)
 end)
 
 -- A parking pin is a memory of the curb, never a tracker on a moving car.
+local function onRecovery(id)
+    local ok,active=pcall(call,"coop-repo","suncoast_active",id)
+    return ok and active==true
+end
 local function observe(p,v)
+    local recovery=nil
+    local function quiet()
+        if recovery==nil then recovery=onRecovery(p.id) end
+        return recovery
+    end
     if lodge then
         lodge.observe(p,v)
         local spot
@@ -526,7 +596,7 @@ local function observe(p,v)
                 if shop.kind=="market" and shop.desk and metres(shop.desk,p.pos)<10 then spot=shop;break end
             end
         end
-        if spot and crew(p.id).busy then spot=nil end
+        if spot and (crew(p.id).busy or quiet()) then spot=nil end
         if v.market~=(spot and spot.desk) then
             v.market=spot and spot.desk
             net.emit(p.id,"places:counter",if spot then view(spot) else false)
@@ -547,7 +617,17 @@ local function observe(p,v)
     end
     local s=localShop(p,v)
     local c=if s or v.trip or v.route or v.parkingRoute or v.offer then crew(p.id) else {}
-    if p.car~=false or c.busy then s=nil end
+    if p.car~=false or c.busy or (s and quiet()) then s=nil end
+    -- One opportunity on the third Free Roam sample. Drop it if play has begun.
+    if (v.arrivalSamples or 0)<3 then
+        v.arrivalSamples=(v.arrivalSamples or 0)+1
+        if v.arrivalSamples==3 and foot(p) and not (s or v.route or v.trip or v.park or v.destination or v.offer or v.market)
+            and not (wanted and wanted.get and (wanted.get(p.id) or 0)>0)
+            and not (activityBusy and activityBusy(p)) then
+            local member=crew(p.id)
+            if member.arrival and not member.invited and not quiet() then net.emit(p.id,"places:arrival",{}) end
+        end
+    end
     local key=s and s.key
     if v.near~=key or (key and v.revision~=revision) then
         v.near=key;v.revision=revision;v.settled=nil
@@ -555,7 +635,9 @@ local function observe(p,v)
     end
     -- Two still samples. Riding through the block or stepping out briefly
     -- must not finish a trip, share an arrival or open a menu.
+    if not c.busy and (v.route or v.trip or v.parkingRoute) and quiet() then v.settled=nil;return end
     local t,q=tripFor(p,v,c)
+    if t and q and onRecovery(q.id) then v.settled=nil;return end
     if c.busy then v.offer=nil end
     if v.parkingRoute and (c.busy or metres(p.pos,v.park)<=6) then
         if c.busy then net.emit(p.id,"places:endRoute",{reset=true}) end
@@ -576,7 +658,7 @@ local function observe(p,v)
     if now()-v.settled<0.8 then return end
     local mine=v.route==key
     if mine then
-        net.emit(p.id,"places:endRoute",{key=key,kind=s.kind,arrived=true,name=s.name,staff=s.desk~=nil,door=s.door~=nil})
+        net.emit(p.id,"places:endRoute",{key=key,kind=s.kind,paired=t~=nil,arrived=true,name=s.name,staff=s.desk~=nil,door=s.door~=nil})
         v.route=nil
     end
     if t and not t.done and t.key==key then
@@ -731,6 +813,17 @@ end,{help="Visit a dealer or fitting room, meet your partner or return to your p
 
 -- Public venue only. No customer data or charge authority crosses this export.
 if provide then
+    -- An actual measured fashion desk. Do not promote a route, door, or
+    -- approximate block to a counter and never return the location by reference.
+    provide("fashion_counter",function(id)
+        local p=player(id)
+        if not ready or writing or not foot(p) or crew(id).busy or (activityBusy and activityBusy(p)) then return end
+        local s=localShop(p,identity(p))
+        if not s or s.kind~="style" or not exact(s.desk) or not atStop(p,s)
+            or metres(p.pos,s.desk)>3 or math.abs(p.pos.z-s.desk.z)>1.5 then return end
+        local d=s.desk
+        return {key=s.key,name=s.name,x=d.x,y=d.y,z=d.z}
+    end)
     provide("fashion_shop",function(id)
         local p=player(id)
         if not foot(p) or crew(id).busy then return end

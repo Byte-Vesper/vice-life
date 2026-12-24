@@ -24,7 +24,7 @@ local actions={review="review",new="new",swap="swap",dispatch="dispatch",a="insp
 
 -- Keep the HTML board, native F3 actions and the headless command path in sync.
 local state,active,paper,gps,signature=nil,false,false,nil,nil
-local sentHud=false
+local sentHud,reading,openReport=false,nil,nil
 local function note(line)
     if ui.notify then ui.notify(line,5500) end
 end
@@ -36,7 +36,7 @@ end
 local function refresh() net.emit("suncoast:request","view") end
 local function hide()
     if active then
-        active=false
+        active=false;reading=nil
         nui({type="close"})
         SetNuiFocus(false,false)
     end
@@ -44,6 +44,7 @@ end
 local function point(s)
     if not s then return nil end
     if s.transfer then return s.bay or s.target end
+    if s.sighting and s.radioDesk then return s.radioDesk end
     if s.order==6 and s.night then return s.turn or s.target or s.bay end
     if s.phase=="radio" or s.phase=="relay" or s.phase=="predict" then return nil end
     if s.phase=="walkback" then return s.turn or s.bay end
@@ -59,11 +60,14 @@ local function clearGPS()
     if gps and map and map.waypoint_release then pcall(map.waypoint_release,gps) end
     gps=nil
 end
-local function navigate()
+local function navigate(quiet)
     local p=point(state)
     if not p or not map or not map.waypoint or not map.waypoint_release then return note(if state and state.transfer then "Use the transfer marker on your map." else "Use the ground markers for this step.") end
-    local called,ok,id=pcall(map.waypoint,p.x,p.y,p.z)
-    if called and ok and type(id)=="number" then gps=id;note("GPS set to the current objective.")
+    local called,ok,id=pcall(map.route or map.waypoint,p.x,p.y,p.z)
+    if (not called or not ok) and map.route then called,ok,id=pcall(map.waypoint,p.x,p.y,p.z) end
+    if called and ok and type(id)=="number" then
+        gps=id;state.keptPin=nil
+        if not quiet then note("Work GPS set.") end
     else note(if state.transfer then "GPS unavailable. Use your map." else "GPS unavailable. Follow the ground marker.") end
 end
 local lastDestination
@@ -72,10 +76,14 @@ local function draw(s)
     local dest=if p then tostring(p.x).."/"..tostring(p.y).."/"..tostring(p.z) else ""
     if dest~=lastDestination then
         clearGPS();lastDestination=dest
-        if s.transfer and s.phase=="returning" then navigate() end
+        if s.transfer and s.phase=="returning" then
+            -- Never guess that the route is free after a failed read.
+            local ok,x,y=pcall(waypoint)
+            if ok and x==nil and y==nil then navigate(true) end
+        end
     end
     local marks={}
-    for _,spec in {{"alternate","red","Stop B"},{"target","red",if s.order==6 then "Night pickup • Tempesta" elseif s.order==5 then "Paragon • Valet pickup" elseif s.order==4 then (if s.alternate then "Stop A" else "Last Stop • Assigned site") elseif s.order==3 then "Red • Plate report" elseif s.order==2 then "Family pickup" elseif s.pinned then "Pinned rear lot" else "Search area"},{"bay","blue",if s.order==3 then "Blue • Customer window" else "Suncoast bay 06"},{"turn","blue",if s.order==6 then "Signal post" elseif s.order==5 then "Service arch" else "Wide turn"},{"parked","red","Parked recovery car"}} do
+    for _,spec in {{"radioDesk","blue","Spotter radio · Compare sightings"},{"alternate","red","Stop B"},{"target","red",if s.order==6 then "Night pickup • Tempesta" elseif s.order==5 then "Paragon • Valet pickup" elseif s.order==4 then (if s.alternate then "Stop A" else "Last Stop • Assigned site") elseif s.order==3 then "Red • Plate report" elseif s.order==2 then "Family pickup" elseif s.pinned then "Rear lot · 27" else "Search area"},{"bay","blue",if s.order==3 then "Blue • Customer window" else "Suncoast bay 06"},{"turn","blue",if s.order==6 then "Signal post" elseif s.order==5 then "Service arch" else "Wide turn"},{"parked","red","Parked recovery car"}} do
         local slot,colour,title=spec[1],spec[2],spec[3]
         if s.transfer and slot=="target" then title="Transfer pickup" end
         local q=s[slot]
@@ -103,7 +111,142 @@ local function action(id,stamp)
 end
 -- Native controls are local to the exact, stationary, shared driver's seat.
 -- The board remains usable without a vehicle binding or any of these natives.
-local road=SuncoastRoadClient and SuncoastRoadClient(action)
+local open
+local road=SuncoastRoadClient and SuncoastRoadClient(action,function(verb,what) if verb=="comparePlate" then openReport(what) else open() end end)
+-- Local keyboard hint only. Build 198 has no pad-chord name getter.
+-- Keep the native target picker and all controller actions available.
+local function targetKey()
+    if not input or not input.action_key then return nil end
+    local ok,key=pcall(input.action_key,"target")
+    if not ok or type(key)~="string" or key=="" or #key>16 or key:find("[%c~]") then return nil end
+    if key==" " then return "Space" end
+    return key
+end
+-- One assigned vehicle is real. The painted-plane sighting is a report,
+-- not an extra entity, and no client reading is evidence for the server.
+local function plateLocation(s)
+    local v=NetworkGetEntityFromNetworkId(s.object)
+    if not v or v==0 or NetworkGetNetworkIdFromEntity(v)~=s.object then return nil end
+    local pos=GetEntityCoords(v,false)
+    if not pos or (pos.x==0 and pos.y==0 and pos.z==0) then return nil end
+    return pos,v
+end
+local function plateAnchor(v,pos)
+    local bone=GetEntityBoneIndexByName(v,"platelight")
+    if not bone or bone<0 then return nil end
+    local p=GetWorldPositionOfEntityBone(v,bone)
+    if not p or (p.x==0 and p.y==0 and p.z==0) or (p.x-pos.x)^2+(p.y-pos.y)^2+(p.z-pos.z)^2>16 then return nil end
+    local visible,x,y=World3dToScreen2d(p.x,p.y,p.z)
+    if visible and x>=0.3 and x<=0.7 and y>=0.08 and y<=0.70 then return {x=x,y=y} end
+    return nil
+end
+local function reportPlace(s)
+    if not s or not s.sighting or s.phase~="search" or s.pinned or s.sighting.reported
+        or not (s.sighting.solo or s.role=="spotter") or not offered("pin") then return nil end
+    local mine=me()
+    local person=mine and player(mine.id)
+    local pt=person and person.pos
+    if not pt or person.car or (IsPedInAnyVehicle and PlayerPedId and IsPedInAnyVehicle(PlayerPedId(),false)) then return nil end
+    local function near(p) return p and (pt.x-p.x)^2+(pt.y-p.y)^2+(pt.z-p.z)^2<=16 end
+    if near(s.radioDesk) then return "desk" end
+    local pos,v=plateLocation(s)
+    if near(pos) and GetEntitySpeed(v)<=0.3 then
+        local ok,anchor=pcall(plateAnchor,v,pos)
+        return "car",if ok then anchor else nil
+    end
+    return nil
+end
+local function checkPlace(s)
+    local ok,place,anchor=pcall(reportPlace,s)
+    if ok then return place,anchor end
+    return nil
+end
+local function stillReading(s)
+    return reading and s and s.stamp==reading.stamp and s.object==reading.object
+        and s.role==reading.role and checkPlace(s)==reading.place
+end
+openReport=function(what)
+    local s=state
+    local where=checkPlace(s)
+    if active or not where or (where=="car" and (what.kind~="car" or what.car~=s.object))
+        or (where=="desk" and what.kind~="zone") then return end
+    if not SetNuiFocus or (IsNuiReady and not IsNuiReady()) then return note("Use /recovery status for the report.") end
+    if SetNuiFocusKeepInput then SetNuiFocusKeepInput(false) end
+    if SetNuiFocus(true,true)==false then return note("Use /recovery status for the report.") end
+    active=true
+    reading={stamp=s.stamp,object=s.object,role=s.role,place=where}
+    local live
+    if where=="car" and car and car.plate then
+        local ok,value=pcall(car.plate,s.object)
+        if ok and type(value)=="string" and #value<=16 and value:find("%S") and not value:find("[%c~]") then live=value end
+    end
+    if not nui({type="report",car=where=="car",reading=live,stamp=s.stamp}) then hide();note("Use /recovery status for the report.") end
+end
+-- Presentation only. Local position never authorises a case action.
+local function nearbyAction(s)
+    if not road or not s.actions then return nil end
+    local mine=me()
+    local person=mine and player(mine.id)
+    local pt=person and person.pos
+    if not pt or person.car or (IsPedInAnyVehicle and PlayerPedId and IsPedInAnyVehicle(PlayerPedId(),false)) then return nil end
+    local function near(pos) return pos and (pt.x-pos.x)^2+(pt.y-pos.y)^2+(pt.z-pos.z)^2<=16 end
+    if s.radioDesk and near(s.radioDesk) then
+        if s.sighting and s.sighting.reported and road.bound("pin") then return "pin" end
+        if road.bound("photo") then return "photo" end
+        if road.bound("pin") then return "pin" end
+    end
+    if near(s.bay) and road.bound("intakedesk") then return "intakedesk" end
+    if not s.object or not s.target then return nil end
+    local position,vehicle=plateLocation(s)
+    if not near(position) or GetEntitySpeed(vehicle)>0.3 then return nil end
+    if s.sighting and s.sighting.reported then return nil end
+    for _,verb in {"radioPlate","inspect","pickup"} do
+        if road.bound(verb) then return verb end
+    end
+    return nil
+end
+local function blockedByGame()
+    for _,fn in {IsTitleOverlayOpen,map and map.is_open,input and input.overlay_busy} do
+        local ok,up=pcall(fn)
+        if ok and up then return true end
+    end
+    if phone and phone.state then
+        local ok,n=pcall(phone.state)
+        if ok and type(n)=="number" and n~=-1 then return true end
+    end
+    return false
+end
+local search,cueUntil,wasNear=nil,0,false
+local function localCue(s)
+    local before,old,key,previous=s.inReach,s.covered,s.keyHint,s.pinAnchor
+    local ok,verb=false,nil
+    if s.order==1 and not s.transfer and me and player then ok,verb=pcall(nearbyAction,s) end
+    s.inReach=if ok then verb else nil
+    s.pinAnchor=nil
+    if s.sighting and road and road.bound("comparePlate") then
+        local where,anchor=checkPlace(s)
+        if where then s.inReach="comparePlate";s.pinAnchor=anchor end
+    end
+    s.keyHint=if s.inReach then targetKey() else nil
+    local muted=false
+    if s.sighting and now then
+        -- A new report earns one brief direction. Once reached, the
+        -- prompt disappears immediately on departure, even mid-timer.
+        local id=s.stamp.."/"..tostring(s.role).."/"..tostring(s.pinned).."/"..tostring(s.sighting.reported)
+        if id~=search then search=id;cueUntil=now()+4;wasNear=false end
+        if s.inReach then wasNear=true end
+        muted=not s.inReach and (wasNear or now()>=cueUntil)
+    else search=nil end
+    s.covered=muted or (not active and blockedByGame())
+    return before~=s.inReach or old~=s.covered or key~=s.keyHint or (previous~=nil)~=(s.pinAnchor~=nil)
+        or (previous and s.pinAnchor and (math.abs(previous.x-s.pinAnchor.x)>0.003 or math.abs(previous.y-s.pinAnchor.y)>0.003))
+end
+local cueAt=0
+on("hud_changed",function(show)
+    if show and state and state.sighting and not active and now then
+        cueUntil=now()+4;wasNear=false;cueAt=0
+    end
+end)
 local function seated(s)
     if not s or s.role~="driver" or not s.object or not s.vehicle then return false end
     local ped=PlayerPedId()
@@ -165,6 +308,11 @@ end
 on("tick",function()
     releaseEngine()
     if road then road.tick() end
+    if reading and (not stillReading(state) or (IsTitleOverlayOpen and IsTitleOverlayOpen())) then hide() end
+    if state and sentHud and not active and now and now()>=cueAt then
+        cueAt=now()+(if state.pinAnchor then 0.08 else 0.25)
+        if localCue(state) then nui({type="state",data=state}) end
+    end
     if not car or not now then return end
     local t=now()
     if flash and t>=flash then releaseSignals() end
@@ -191,6 +339,7 @@ on("tick",function()
 end)
 local choices={}
 local function menu()
+    if not paper and SetNuiFocus and (not IsNuiReady or IsNuiReady()) then return end
     if paper then ui.page({title="Suncoast paper rehearsal",rows=paperRows});return end
     choices={}
     local rows={{id="board",label="Open dispatch board"},{id="sync",label="Refresh call and nearby crew"}}
@@ -213,15 +362,16 @@ local function menu()
     table.insert(rows,{id="paper",label="Paper rehearsal • practice separately"})
     ui.page({title="Suncoast Recovery",rows=rows})
 end
-local function open()
+open=function()
+    if reading then hide() end
     paper=false;menu();refresh()
     if type(SetNuiFocus)~="function" or (IsNuiReady and not IsNuiReady()) then
-        return note("Board loading or unavailable. Use F3 → Suncoast Recovery or /recovery status.")
+        return note("Board loading or unavailable. Open Suncoast Recovery in the game menu or use /recovery status.")
     end
     if SetNuiFocusKeepInput then SetNuiFocusKeepInput(false) end
-    if SetNuiFocus(true,true)==false then return note("Use F3 → Suncoast Recovery.") end
+    if SetNuiFocus(true,true)==false then return note("Open Suncoast Recovery in the game menu.") end
     active=true
-    if not nui({type="open",data=state}) then hide();note("Board unavailable. Use F3 → Suncoast Recovery.") end
+    if not nui({type="open",data=state}) then hide();note("Board unavailable. Open Suncoast Recovery in the game menu.") end
 end
 local showText=false
 register_command("recovery",function(_,args)
@@ -246,7 +396,7 @@ on("menu_select",function(id)
         elseif actions[id] then execute("suncoast "..actions[id]) end
         return
     end
-    if id=="paper" then paper=true;menu();note("Reopen F3 for the paper rehearsal.")
+    if id=="paper" then paper=true;menu();note("Reopen the game menu for the paper rehearsal.")
     elseif id=="board" then open()
     elseif id=="sync" then refresh()
     elseif id=="gps" then navigate()
@@ -270,6 +420,7 @@ local function sundayStatus(s)
     if d.step=="offer" then detail=d.promise.." $125 wage. "..d.fallback end
     return lead..s.objective..(if detail then " "..detail else "")..money
 end
+local reviewedOffer,nightTicket
 net.on("suncoast:board",function(s)
     if type(s)~="table" or type(s.stamp)~="string" or type(s.actions)~="table" then return end
     -- Local gauge only. Never infer a successful fill from a client's reading.
@@ -282,14 +433,35 @@ net.on("suncoast:board",function(s)
     if s.sunday and not active and not showText and (not state or state.stamp~=s.stamp) then
         note("Sundays Off • "..sundayStatus(s).." /recovery")
     end
+    if moved and s.sighting then hide() end
     if moved and s.transfer and (s.phase=="boarding" or s.phase=="returning"
         or (s.lead and (s.phase=="invite" or (s.phase=="survey" and state and state.phase=="board")))) then hide() end
     if moved or not state or s.object~=state.object or s.fuelStop~=state.fuelStop then
         releaseSignals();nextRead=0;wasDown=nil
     end
     if s.work and (not state or not state.work) then hide() end
+    local stateBefore=state and state.yard and state.yard.starling
     state=s
     if road then road.update(s) end
+    if reading and not stillReading(s) then hide() end
+    local n=s.yard and s.yard.starling
+    if n and n.id==nightTicket and n.stage=="line" and road and (road.bound("yWarn") or road.bound("ySlide")) then
+        hide()
+        note(s.objective.." Face your partner or use /recovery.")
+    elseif n and n.stage=="choice" and road and road.bound("reviewNight") and not active and (not stateBefore or stateBefore.stage~="choice") then
+        note("Both clues shared. Face your partner to compare them or open /recovery.")
+    end
+    if not s.yard or s.yard.step~="wait" then nightTicket=if n and n.stage=="ticket" then n.id else nil end
+    local q=s.yard and s.yard.pier
+    if q and q.stage=="dock" and q.id==reviewedOffer and road and road.bound("yRelay") then
+        hide()
+        note("Pier Nine • Face your partner to call the fuel dock. Either of you can start. /recovery for the desk.")
+    elseif q and q.stage=="proof" and road and road.bound("yFile") and not active then
+        note("The clerk signed. Face your partner to file the handoff or use /recovery.")
+    end
+    if not s.yard or s.yard.step~="wait" then
+        reviewedOffer=if q and q.stage=="quote" then q.id else nil
+    end
     local sig=s.stamp..tostring(s.preferBlue)..tostring(s.target~=nil)..tostring(s.bay~=nil)..(s.route or "")..tostring(s.pinned)..tostring(s.turn~=nil)..tostring(s.alternate~=nil)
     for _,a in s.actions do sig=sig.."/"..a.id end
     if sig~=signature or s.parked then
@@ -298,11 +470,19 @@ net.on("suncoast:board",function(s)
         draw(s)
     end
     local inJob=s.phase~="board" and s.phase~="complete"
+    local presented=false
+    if inJob then
+        if waypoint and not gps and point(s) then
+            local ok,x,y=pcall(waypoint)
+            s.keptPin=ok and type(x)=="number" and type(y)=="number"
+        end
+        localCue(s)
+    end
     if active or inJob or sentHud then
-        nui({type="state",data=s})
+        presented=nui({type="state",data=s})
         sentHud=inJob
     end
-    if moved and inJob and not active and (not s.transfer or s.phase=="review") then note(s.objective) end
+    if moved and inJob and not active and (not presented or s.phase=="review") then note(s.objective) end
     if moved and s.phase=="complete" and s.receipt and s.receipt.transfer and not active then
         note("Delivered to "..s.receipt.transfer.." • Slip #"..s.receipt.id.." • /recovery")
     end
@@ -323,6 +503,7 @@ net.on("suncoast:board",function(s)
         local names={}
         for _,a in s.actions do table.insert(names,a.id) end
         local clue=if s.phase=="favor" then " Sticker • "..s.sticker.."   /   old left door dent." else ""
+        if s.sighting then clue=" File 27 • Painted plane 72 / Rear lot 27." end
         if s.phase=="evidence" then clue=" Plate "..s.registration.." • Issued "..s.issued.."." end
         if s.night and s.night.line then clue=" "..s.night.line end
         if pass then clue=" "..booking end
@@ -336,14 +517,25 @@ net.on("suncoast:board",function(s)
     end
 end)
 net.on("suncoast:notice",function(line,ok)
-    if active then nui({type="notice",line=line,ok=ok}) else note(line) end
+    if reading then
+        if ok==false then hide();note(line) end
+    elseif active then nui({type="notice",line=line,ok=ok}) else note(line) end
 end)
 if type(RegisterNUICallback)=="function" then
     RegisterNUICallback("close",function(_,cb) hide();cb({ok=true}) end)
     RegisterNUICallback("act",function(data,cb)
         if not active or type(data)~="table" or type(data.id)~="string" then cb({ok=false});return end
+        if reading then
+            local valid=data.id=="pin" and data.stamp==reading.stamp and stillReading(state)
+            hide()
+            cb({ok=valid and action("pin",data.stamp) or false})
+            return
+        end
         if data.id=="refresh" then refresh();cb({ok=true});return end
-        if data.id=="gps" then navigate();cb({ok=true});return end
+        if data.id=="gps" then
+            if data.stamp and (not state or state.stamp~=data.stamp) then cb({ok=false});return end
+            navigate();cb({ok=gps~=nil});return
+        end
         cb({ok=action(data.id,data.stamp)})
     end)
 end

@@ -1,6 +1,6 @@
 -- Context actions mirror the existing stamped dispatch actions. The target
 -- list is convenience only. The same field checks run on every selection.
-function SuncoastRoadClient(submit)
+function SuncoastRoadClient(submit,review)
     local handles,signature={},nil
     local job,lastNative,stopped=nil,nil,false
     local function clear()
@@ -20,10 +20,11 @@ function SuncoastRoadClient(submit)
     on("target_check",function(id,what) if handles[id] then return allowed(id,what) end end)
     on("target_selected",function(id,what)
         if allowed(id,what) then
-            local h=handles[id];submit(h.verb,h.stamp)
+            local h=handles[id]
+            if h.verb=="reviewNight" or h.verb=="comparePlate" then review(h.verb,what) else submit(h.verb,h.stamp) end
         end
     end)
-    local carActions={inspect=true,pickup=true,repair=true,rightcar=true,rescue=true,
+    local carActions={radioPlate=true,inspect=true,pickup=true,repair=true,rightcar=true,rescue=true,
         turtle=true,rocket=true,door=true,bumper=true,direct=true,wide=true}
     local function actions(s)
         local sig=s.stamp.."/"..tostring(s.inviter).."/"..tostring(s.object).."/"..tostring(s.clear and s.clear>=3 and s.together)
@@ -31,21 +32,53 @@ function SuncoastRoadClient(submit)
         if sig==signature then return end
         clear();signature=sig
         if s.work then return end
+        local night=s.yard and s.yard.starling
+        if night and night.partner and night.stage=="choice" and review then
+            bind({kind="player",player=night.partner,distance=4,label="Compare clues at G11"},"reviewNight",s.stamp)
+        end
+        local compare=false
+        if s.sighting and not s.pinned and not s.sighting.reported and (s.role=="spotter" or s.sighting.solo) then
+            if s.object then
+                bind({kind="car",car=s.object,distance=4,label="Check plate"},"comparePlate",s.stamp)
+                for _,h in handles do if h.verb=="comparePlate" then compare=true end end
+            end
+            if s.radioDesk then
+                local b=s.radioDesk
+                bind({kind="zone",zone={x=b.x,y=b.y,z=b.z,radius=1},distance=3,label="Check plate"},"comparePlate",s.stamp)
+            end
+        end
         for _,a in s.actions do
             local id=a.id
             local friend=s.transfer and id:match("^pair_(%d+)_")
-            if friend then
+            local again=id:match("^next_pair_(%d+)_")
+            local peer=s.yard and s.yard.pier and s.yard.pier.partner
+            if night and night.partner and (id=="yWarn" or id=="ySlide" or id=="yPinSlide") then
+                bind({kind="player",player=night.partner,distance=4,label=a.label},id,s.stamp)
+            elseif peer and (id=="yRelay" or id=="yFile") then
+                bind({kind="player",player=peer,distance=4,label=a.label},id,s.stamp)
+            elseif again then
+                bind({kind="player",player=tonumber(again),distance=10,label=a.label},id,s.stamp)
+            elseif s.nextCall and id=="decline" and s.inviter and not s.lead then
+                bind({kind="player",player=s.inviter,distance=10,label="Pass on "..s.nextCall},id,s.stamp)
+            elseif s.nextCall and s.bay and s.target and (id=="ready" or id=="swap") then
+                local b=s.bay
+                local title=if id=="ready" then "Approve "..s.nextCall.." · "..s.role.." · v"..s.revision else a.label
+                bind({kind="zone",zone={x=b.x,y=b.y,z=b.z,radius=2},distance=4,label=title},id,s.stamp)
+            elseif friend then
                 bind({kind="player",player=tonumber(friend),distance=10,label=if s.transfer.roadside then "Invite on a roadside call" else "Invite on a transfer"},id,s.stamp)
             elseif id=="accept" and s.inviter then
                 bind({kind="player",player=s.inviter,distance=10,
-                    label=if s.transfer then "Join as escort" else "Join Suncoast · "..(s.title or "Story call")},id,s.stamp)
+                    label=if s.transfer then "Join as escort" else "Join Suncoast · "..(s.nextCall or s.title or "Story call")},id,s.stamp)
             elseif id=="dispatch" and s.phase=="survey" and s.bay and s.lead then
                 bind({kind="zone",zone={x=s.bay.x,y=s.bay.y,z=s.bay.z,radius=2},distance=4,label=a.label},id,s.stamp)
             elseif id=="place" and s.transfer and s.target then
                 bind({kind="zone",zone={x=s.target.x,y=s.target.y,z=s.target.z,radius=2},distance=10,label="Place assigned Dominator"},id,s.stamp)
+            elseif s.radioDesk and (id=="photo" or id=="pin") and (s.cleared or s.sighting.reported) then
+                local b=s.radioDesk
+                bind({kind="zone",zone={x=b.x,y=b.y,z=b.z,radius=2},distance=4,label=a.label},id,s.stamp)
             elseif id=="intakedesk" and s.bay then
                 bind({kind="zone",zone={x=s.bay.x,y=s.bay.y,z=s.bay.z,radius=2},distance=4,label="Check in at the bay"},id,s.stamp)
-            elseif s.object and (carActions[id]
+            elseif s.object and not (compare and id=="inspect") and (carActions[id]
                 or (id=="release" and s.phase=="returned" and s.together and (s.clear or 0)>=3)) then
                 bind({kind="car",car=s.object,distance=4,label=a.label},id,s.stamp)
             end
@@ -104,5 +137,9 @@ function SuncoastRoadClient(submit)
         local ok,still=pcall(onFoot)
         if not ok or not still or now()>=job.untilTime then finish() end
     end
-    return {update=update,tick=tick,close=function() stopped=true;clear();finish() end}
+    local function bound(verb)
+        for _,h in handles do if h.verb==verb then return true end end
+        return false
+    end
+    return {update=update,tick=tick,bound=bound,close=function() stopped=true;clear();finish() end}
 end

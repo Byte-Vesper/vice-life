@@ -25,7 +25,7 @@ end
 if provide then
     provide("city_crew",function(src)
         local c=member[src] and crews[member[src]]
-        if not c or not valid(c) then return {busy=false} end
+        if not c or not valid(c) then return {busy=false,arrival=true,invited=invites[src]~=nil} end
         local partner=if src==c.ids[1] then c.ids[2] else c.ids[1]
         return {busy=c.run~=nil,partner=partner}
     end)
@@ -324,10 +324,10 @@ local function command(src,args,atYard,byPhone)
         end
         if byPhone or atYard then
             cue(src,"Invite sent",target.name.." has 60 seconds to join.")
-            return cue(target.id,p.name.." invited you",if byPhone then "Vice Life phone · Shift & crew" else "Talk to Mari to join the parts run.")
+            return cue(target.id,p.name.." invited you",if byPhone then "Phone · Vice Life · Start here · Crew" else "Talk to Mari to join the parts run.")
         end
-        say(src,"Invited "..target.name..". Ask them to use /coop accept within 60 seconds.")
-        return say(target.id,p.name.." invited you to a delivery crew. Use /coop accept.")
+        say(src,"Invited "..target.name..". They have 60 seconds to join from Vice Life.")
+        return say(target.id,p.name.." invited you. Phone → Vice Life → Start here · Crew → Join.")
     end
     if verb=="accept" then
         local invite=invites[src];invites[src]=nil
@@ -341,10 +341,10 @@ local function command(src,args,atYard,byPhone)
             return -- The street handler shares the route or cooldown with both players.
         end
         if atYard or byPhone then
-            cue(host.id,"Crew ready",if atYard then "Talk to Mari to take the call." else "Set work GPS and meet Mari at Southside.")
-            return cue(src,"Joined "..host.name,if atYard then "Stay near Mari while your driver takes the call." else "Set work GPS and meet at Southside.")
+            cue(host.id,"Crew ready",if atYard then "Talk to Mari to take the call." else "Face your partner on foot. Target them to check the delivery.")
+            return cue(src,"Joined "..host.name,if atYard then "Stay near Mari while your driver takes the call." else "Meet your leader on foot. They take the delivery.")
         end
-        return tell(crew,host.name.." and "..p.name.." are a crew! Meet up, then the leader uses /coop start.")
+        return tell(crew,host.name.." and "..p.name.." are a crew! Meet on foot. Leader opens Vice Life in the menu, then Delivery board.")
     end
     if not c then return say(src,"Use /coop invite <partner>, then they use /coop accept. Both get paid for each delivery. /coop claim checks a pending payment.") end
     if verb=="start" then return start(c,src) end

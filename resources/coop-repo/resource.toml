@@ -1,6 +1,6 @@
 description = "Vice Life • Suncoast Recovery • Vehicle transfers and story calls • simulated fees"
-version = "0.13.2"
-server_scripts = ["case.luau", "server.luau", "field.luau", "dispatch.luau", "last-stop.luau", "white-glove.luau", "last-key.luau", "sunday.luau", "owners.luau", "roadside.luau", "transfer.luau", "shift.luau", "field-server.luau"]
+version = "0.14.0-dev"
+server_scripts = ["case.luau", "server.luau", "field.luau", "dispatch.luau", "last-stop.luau", "white-glove.luau", "last-key.luau", "sunday.luau", "rival.luau", "starling.luau", "owners.luau", "roadside.luau", "transfer.luau", "sightings.luau", "next-call.luau", "shift.luau", "field-server.luau"]
 client_scripts = ["roadside-client.luau", "client.luau"]
 ui_page = "ui/index.html"
 files = ["ui/index.html", "ui/board.css", "ui/board.js"]

@@ -5,17 +5,9 @@ $version=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'VERSION')).Trim()
 if ($version -notmatch '^\d+\.\d+\.\d+-alpha\.\d+$') {throw 'Unexpected release number'}
 & node (Join-Path $PSScriptRoot 'check.mjs')
 if ($LASTEXITCODE -ne 0) {throw 'Offline tests failed'}
-$runtime=@{
-    'vice-places'='CREDITS.txt break-client.luau picnic.luau client.luau evening.luau getaway.luau getaway-client.luau house.luau lane.luau lift.luau one-pin.luau phone.luau pin.luau pin-book.luau resource.toml server.luau shops.luau street.luau street-client.luau sunset-store.luau sunset.luau ui/evening.css ui/evening.js ui/index.html'
-    'coop-deliveries'='CREDITS.txt client.luau config.luau mobile.luau resource.toml server.luau sunrise.luau ui/index.html ui/keys.js ui/menu.js ui/style.css ui/vice.css yard.luau'
-    'coop-repo'='CREDITS.txt case.luau client.luau dispatch.luau field-server.luau field.luau last-key.luau last-stop.luau owners.luau resource.toml roadside-client.luau roadside.luau server.luau shift.luau sunday.luau transfer.luau ui/board.css ui/board.js ui/index.html white-glove.luau'
-    'friends-wardrobe'='KEROSENE-LICENSE NOTICE.md client.luau counter.luau garments.luau models.json resource.toml server.luau ui/garments.js ui/index.html ui/keys.js ui/menu.js ui/models.js ui/style.css ui/vice.css'
-    'dealership'='GPL-3.0.txt KEROSENE-LICENSE NOTICE.md client.luau resource.toml server.luau ui/index.html ui/keys.js ui/menu.js ui/style.css ui/vice.css'
-}
-$entries=@('VICE-LIFE.md')
-foreach($mod in ($runtime.Keys | Sort-Object)){
-    foreach($file in $runtime[$mod].Split(' ')){$entries+="resources/$mod/$file"}
-}
+$manifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'tests/alpha32-files.json') -Raw | ConvertFrom-Json -AsHashtable
+$entries=@('VICE-LIFE.md')+@($manifest.Keys | Sort-Object)
+foreach($name in $manifest.Keys){if((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot $name)).Hash -ne $manifest[$name]){throw "Unreviewed resource $name"}}
 $guide=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'VICE-LIFE.md'))
 if(-not $guide.Contains("Vice-Life-$version.zip")){throw 'Update the version in the install guide'}
 function Write-ViceLifeArchive([string]$BasePath,[string[]]$Entries,[string]$Filename){
@@ -54,20 +46,23 @@ function Write-ViceLifeArchive([string]$BasePath,[string[]]$Entries,[string]$Fil
 }
 Write-ViceLifeArchive $PSScriptRoot $entries "Vice-Life-$version.zip"
 $archives=@("Vice-Life-$version.zip")
-# Only package changed files from the explicit runtime allowlist.
-$baseline=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'tests/upgrade-manifest.json') -Raw | ConvertFrom-Json -AsHashtable
-$hashes=@{}
-foreach($path in $entries){
-    if($path.StartsWith('resources/')){$hashes[$path]=(Get-FileHash -LiteralPath (Join-Path $PSScriptRoot $path)).Hash}
-}
-foreach($from in 16..26){
-    $prior=$baseline[[string]$from].files
-    if(!$prior){throw "Missing baseline for Alpha $from"}
-    $patch=@($hashes.Keys | Where-Object { $prior[$_] -ne $hashes[$_] } | Sort-Object)
-    $name="Vice-Life-Alpha-$from-to-27.zip"
-    Write-ViceLifeArchive $PSScriptRoot $patch $name
-    $archives+=$name
-}
+$prior=Join-Path $PSScriptRoot 'downloads/Vice-Life-0.30.0-alpha.27.zip'
+if((Get-FileHash -LiteralPath $prior).Hash -ne '573a8103a819e7857f1d427133d1e501267c97a6250aeeec01723e9a65669da4'){throw 'Unknown Alpha 27 archive'}
+$zip=[IO.Compression.ZipFile]::OpenRead($prior)
+$patch=@{}
+foreach($path in $manifest.Keys){$patch[$path]=$true}
+try {
+    foreach($entry in $zip.Entries){
+        $path=$entry.FullName
+        if($path -eq 'VICE-LIFE.md'){continue}
+        if(!$manifest.Contains($path)){throw "Upgrade would leave an obsolete file at $path"}
+        $s=$entry.Open()
+        try {if((Get-FileHash -InputStream $s).Hash -eq $manifest[$path]){$patch.Remove($path)}} finally {$s.Dispose()}
+    }
+} finally {$zip.Dispose()}
+$name='Vice-Life-Alpha-27-to-32.zip'
+Write-ViceLifeArchive $PSScriptRoot @($patch.Keys | Sort-Object) $name
+$archives+=$name
 $lines=foreach($name in $archives){
     (Get-FileHash -LiteralPath (Join-Path $OutputDirectory $name)).Hash.ToLowerInvariant()+"  $name"
 }

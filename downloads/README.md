@@ -1,8 +1,14 @@
-# Vice Life Alpha 27 · Server downloads
+# Vice Life Alpha 32 · Server downloads
 
-[**Full server ZIP**](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-0.30.0-alpha.27.zip) · [SHA-256 checksums](SHA256SUMS.txt) · [Installation and backups](../VICE-LIFE.md#install-or-upgrade) · [Two-player check](../docs/PICKUP-TEST.md)
+[**Full package**](Vice-Life-0.35.0-alpha.32.zip) · [**Upgrade from stock Alpha 27**](Vice-Life-Alpha-27-to-32.zip) · [SHA-256](SHA256SUMS.txt) · [Operator guide](../VICE-LIFE.md)
 
-Use the full package on a fresh server. For an existing standard installation, choose **one** patch matching the installed alpha. All packages extract beside `server.toml`. Keep your data and any custom settings. The GitHub source archive includes development files and tests.
+Use one package. The full ZIP has all seven resources and the guide. The upgrade contains changed resource files only. Match your configured resource directory and preserve existing data. The packages below are historical and do not upgrade a server to Alpha 32.
+
+## Historical downloads through Alpha 27
+
+[**Full server ZIP**](https://github.com/Byte-Vesper/vice-life/raw/main/downloads/Vice-Life-0.30.0-alpha.27.zip) · [SHA-256 checksums](SHA256SUMS-alpha27.txt) · [Installation and backups](https://github.com/Byte-Vesper/vice-life/blob/v0.30.0-alpha.27/VICE-LIFE.md#install-or-upgrade) · [Two-player check](../docs/PICKUP-TEST.md)
+
+For older releases only. For an existing standard installation, choose **one** patch matching the installed alpha. All packages extract beside `server.toml`. Keep your data and any custom settings. The GitHub source archive includes development files and tests.
 
 | Installed version | Direct upgrade to Alpha 27 |
 | --- | --- |

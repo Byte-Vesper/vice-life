@@ -48,12 +48,23 @@ local function cue(v)
     if v.pointer then line..=" · "..v.pointer end
     return title,short(line,180)
 end
+local function atBakery(id)
+    local ok,value=pcall(call,"vice-evening","bakery_busy",id)
+    return ok and value==true
+end
 function SunsetStreet(api)
     local cards={}
     local getaway=CityGetaway and CityGetaway(api)
+    local night=Nightjar(api,getaway)
+    if api.team then api.team.bind(function(p)
+        return night.member(p) or (getaway and getaway.member(p)~=nil)
+    end) end
     if api.bindActivity then
-        api.bindActivity(function(p) return (getaway and getaway.member(p)~=nil) or api.busy(p) end)
+        api.bindActivity(function(p) return night.member(p) or (getaway and getaway.member(p)~=nil) or api.busy(p) end)
     end
+    local bell=BellPier and BellPier(api,function(p)
+        return night.member(p) or (getaway and getaway.member(p)~=nil) or api.busy(p)
+    end)
     local function clear(id)
         if cards[id] then
             cards[id]=nil
@@ -63,6 +74,7 @@ function SunsetStreet(api)
     local function build(p)
         if not api.ready() or not api.foot(p) or api.watching(p.id) then return end
         if wanted and wanted.get and (wanted.get(p.id) or 0)>0 then return end
+        if night.member(p) then return night.card(p) end
         local g=getaway and getaway.member(p)
         if g then
             if g.phase~="invite" then return end
@@ -79,19 +91,23 @@ function SunsetStreet(api)
             add("cancel",if driver then "Decline getaway" else "Withdraw getaway invitation")
             return {owner=p.key,items=items,wire={rows=rows}}
         end
+        if api.team then
+            local card=api.team.street(p)
+            if card~=nil then return card or nil end
+        end
         local friend,closing=api.friend(p)
         if friend==false then return end
         local near={}
         for _,q in players() do
             if p.id~=q.id and (not friend or friend==q.id)
-                and (not getaway or not getaway.member(q)) and api.foot(q) and api.dist(p.pos,q.pos)<=4 and not (wanted and wanted.get and (wanted.get(q.id) or 0)>0) then near[q.id]=q end
+                and not night.member(q) and (not getaway or not getaway.member(q)) and api.foot(q) and api.dist(p.pos,q.pos)<=4 and not (wanted and wanted.get and (wanted.get(q.id) or 0)>0) then near[q.id]=q end
         end
         if not next(near) then return end
         local v,targets=api.view(p)
         local rows,items={},{}
         local function push(q,a,label)
             table.insert(items,{friend=q.id,key=q.key,action=a.action,choice=a.choice,stamp=a.stamp})
-            table.insert(rows,{friend=q.id,label=label})
+            table.insert(rows,{friend=q.id,label=label,night=a.action=="night",blue=if a.action=="social" and a.choice:sub(1,5)=="blue/" then true else nil,mat=if a.action=="social" and a.choice:sub(1,4)=="mat/" then true else nil,bell=if a.action=="bell" then true else nil,palma=if a.action=="social" and a.choice:sub(1,5)=="moon/" then true else nil,corner=if a.action=="social" and a.choice:sub(1,7)=="corner/" then true else nil,porch=if a.action=="social" and a.choice:sub(1,6)=="porch/" then true else nil})
         end
         -- A time-limited reply takes priority over unrelated invitations.
         if api.social and v.phase=="lobby" and not friend then
@@ -100,10 +116,18 @@ function SunsetStreet(api)
                 local q=near[tonumber(a.choice)]
                 if not q or targets[a.choice]~=q.key or api.watching(q.id) or api.friend(q) then continue end
                 local options,exclusive=api.social(p,q)
+                if bell and not exclusive then
+                    local extra,only=bell.list(p,q)
+                    if only then options=extra;exclusive=true
+                    elseif extra then
+                        options=options or {}
+                        for _,o in extra do table.insert(options,o) end
+                    end
+                end
                 if not options or #options==0 or api.busy(p) or api.busy(q) then continue end
                 if exclusive then rows={};items={} end
                 for _,o in options do
-                    push(q,{action="social",choice=o.verb,stamp=o.stamp},short(o.label,60))
+                    push(q,{action=if o.bell then "bell" else "social",choice=o.verb,stamp=o.stamp},short(o.label,60))
                 end
                 if exclusive then
                     return {owner=p.key,session=v.session,revision=v.revision,items=items,wire={rows=rows}}
@@ -124,6 +148,9 @@ function SunsetStreet(api)
             -- job in the middle of dinner, a throw, a reply or a Club vote.
             if a.action=="inviteLane" and v.phase=="lobby" and not friend and not api.watching(which)
                 and not (api.busy and (api.busy(p) or api.busy(near[which]))) then
+                if not atBakery(p.id) and not atBakery(which) and night.invite(p,near[which]) then
+                    push(near[which],{action="night",choice="invite"},"One Last Record · Invite to DJ")
+                end
                 if api.meetup and not api.friend(near[which]) then
                     local verb,stamp,label=api.meetup(p,near[which])
                     if verb then
@@ -180,8 +207,12 @@ function SunsetStreet(api)
         clear(id)
         local item=old.items[d.index]
         if now()-old.sent<=5 and identical(old,build(p)) then
-            if item.action=="getaway" then
+            if item.action=="night" then
+                night.pick(p,player(item.friend),item,old)
+            elseif item.action=="getaway" then
                 getaway.pick(p,player(item.friend),item.choice,item.stamp)
+            elseif item.action=="bell" then
+                bell.pick(p,player(item.friend),item.choice,item.stamp)
             elseif item.action=="social" then
                 api.social(p,player(item.friend),item.choice,item.stamp)
             elseif item.action=="publicStop" then

@@ -1,0 +1,6 @@
+description = "Vice Life · Get home with the right change · private read-only view"
+version = "0.1.1-test"
+server_scripts = ["profile.luau", "server.luau"]
+client_scripts = ["profile.luau", "client.luau"]
+ui_page = "ui/index.html"
+files = ["ui/index.html", "ui/card.js", "ui/card.css"]
