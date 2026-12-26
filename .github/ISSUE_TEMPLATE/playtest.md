@@ -1,7 +1,7 @@
 ---
 name: Alpha playtest
 about: Report a reproducible problem with a Vice Life activity
-title: "[Alpha 32] "
+title: "[Alpha 33] "
 ---
 
 ## Activity

@@ -1,8 +1,12 @@
-# Vice Life Alpha 32 · Server downloads
+# Vice Life Alpha 33 · Server downloads
 
-[**Full package**](Vice-Life-0.35.0-alpha.32.zip) · [**Upgrade from stock Alpha 27**](Vice-Life-Alpha-27-to-32.zip) · [SHA-256](SHA256SUMS.txt) · [Operator guide](../VICE-LIFE.md)
+[**Full package**](Vice-Life-0.36.0-alpha.33.zip) · [**Upgrade from stock Alpha 32**](Vice-Life-Alpha-32-to-33.zip) · [SHA-256](SHA256SUMS.txt) · [Operator guide](../VICE-LIFE.md)
 
-Use one package. The full ZIP has all seven resources and the guide. The upgrade contains changed resource files only. Match your configured resource directory and preserve existing data. The packages below are historical and do not upgrade a server to Alpha 32.
+Use one package. The full ZIP has all seven resources and the guide. The upgrade contains changed resource files only. Match your configured resource directory and preserve existing data. The packages below are historical and do not upgrade a server to Alpha 33.
+
+## Alpha 32
+
+[Full package](Vice-Life-0.35.0-alpha.32.zip) · [Upgrade from Alpha 27](Vice-Life-Alpha-27-to-32.zip) · [Checksums](SHA256SUMS-alpha32.txt) · [Guide](https://github.com/Byte-Vesper/vice-life/blob/v0.35.0-alpha.32/VICE-LIFE.md)
 
 ## Historical downloads through Alpha 27
 

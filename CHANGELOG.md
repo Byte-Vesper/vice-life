@@ -1,5 +1,15 @@
 # Vice Life releases
 
+## 0.36.0-alpha.33 · City Guide
+
+25 December 2026 · FasterMP server build 198 · Public testing release
+
+- Return to the same shortcut after the showroom, wardrobe or recovery menu. Retry a missing Places list without losing your place.
+- Refresh an expired stop before changing GPS. A late reply cannot route you to a different stop.
+- Keep browsing when a fitting-room invitation arrives. Review a replacement before saving it. A queued job start is blocked during an active delivery.
+- Four client-side resource files changed. Server logic, wallet rules, surveys and storage are unchanged. Paid meals and boutique checkout remain disabled.
+- Offline UI checks covered keyboard and controller input. In-game testing on two PCs is still pending.
+
 ## 0.35.0-alpha.32 · City Guide
 
 24 December 2026 · FasterMP build 198 · Public testing release

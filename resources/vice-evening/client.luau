@@ -1,6 +1,14 @@
 -- The native F3 page is an entry point only. Only this pane owns its focus.
 local frame,slip,shown,stopped,opening,wasActive,walking,lastLine,phoneUp
 local view,incarnation,seq,expiry,ownedMarker=0,nil,0,0,false
+-- A shortcut may leave the guide for another resource or just show a notice.
+-- Only a fresh menu selection can consume this hint. Never poll for a child
+-- closing or reclaim focus when another overlay releases it.
+local returnPages={dealer="places",record="places",sunset="places",fitting="places",
+    recovery="work",deliveries="work",wardrobe="me",saved="me"}
+local lastShortcut
+-- Within one open view each directory read supersedes the last one.
+local directoryRequest,directoryReady=0,false
 local function post(t)
     if stopped or not SendNUIMessage then return false end
     local ok,res=pcall(SendNUIMessage,t)
@@ -22,7 +30,8 @@ local function clearMark()
     ownedMarker=false
 end
 local function close()
-    opening=nil
+    opening=nil;lastShortcut=nil
+    directoryRequest,directoryReady=0,false
     if shown then
         shown=false;view+=1;lastLine=nil
         if SetNuiFocus then pcall(SetNuiFocus,false,false) end
@@ -39,6 +48,7 @@ local function page()
 end
 local function open(where)
     if stopped then return end
+    if where~="hub" and lastShortcut and where~=lastShortcut.page then lastShortcut=nil end
     opening=where;expiry=now()+2
 end
 local function deliver()
@@ -96,11 +106,23 @@ local function handle(d)
         direction(frame);close();return true
     end
     if d.kind=="command" and commands[d.id] then
-        close();execute(commands[d.id]);return true
+        -- A Start press can arrive after a new delivery frame but before the
+        -- page has painted the warning. Keep the current job and menu intact.
+        if frame and frame.active and (d.id=="taxi" or d.id=="delivery" or d.id=="yard") then return false end
+        close()
+        if returnPages[d.id] and incarnation then
+            lastShortcut={page=returnPages[d.id],id=d.id}
+        end
+        execute(commands[d.id]);return true
     end
     if d.kind=="route" and frame and frame.active then return false end
     if d.kind=="list" or d.kind=="route" then
-        local ok,r=pcall(call,"vice-places","guide_board",d.kind,d.key,view)
+        if type(d.request)~="number" or d.request%1~=0 or d.request<1 then return false end
+        if d.kind=="list" then
+            if d.request<=directoryRequest then return false end
+            directoryRequest,directoryReady=d.request,false
+        elseif not directoryReady or d.request~=directoryRequest then return false end
+        local ok,r=pcall(call,"vice-places","guide_board",d.kind,d.key,view,d.request)
         if ok and r==true then
             if d.kind=="route" then close() end
             return true
@@ -111,9 +133,11 @@ local function handle(d)
     net.emit("firstnight:controls",{seq=d.seq,session=d.session,ticket=d.ticket})
     return true
 end
-provide("guide_result",function(request,locations)
-    if invoking()~="vice-places" or not shown or request~=view then return false end
-    return post({type="directory",locations=locations})
+provide("guide_result",function(whichView,locations,request)
+    if invoking()~="vice-places" or not shown or whichView~=view or directoryReady
+        or directoryRequest==0 or request~=directoryRequest or type(locations)~="table" then return false end
+    directoryReady=post({type="directory",view=view,request=request,locations=locations})
+    return directoryReady
 end)
 RegisterNUICallback("choose",function(d,cb)
     local ok,value=pcall(handle,d)
@@ -128,13 +152,13 @@ on("tick",function()
     if stopped or now()<nextCheck then return end
     nextCheck=now()+0.16
     if opening then
-        if now()>expiry then opening=nil;emit("note","Close the other menu and open Vice Life again.")
+        if now()>expiry then opening=nil;lastShortcut=nil;emit("note","Close the other menu and open Vice Life again.")
         elseif not blocked() and (not IsNuiReady or IsNuiReady()) then
-            local where=opening;opening=nil
+            local where,hint=opening,lastShortcut;opening=nil;lastShortcut=nil
             if SetNuiFocusKeepInput then SetNuiFocusKeepInput(false) end
             if SetNuiFocus and SetNuiFocus(true,true)~=false then
                 shown=true;view+=1
-                if not post({type="open",page=where,view=view,frame=frame,slip=slip,key=key()}) then close() end
+                if not post({type="open",page=where,view=view,frame=frame,slip=slip,key=key(),highlight=hint}) then close() end
             end
         end
     end

@@ -1,6 +1,6 @@
-# Vice Life Alpha 32 · Operator guide
+# Vice Life Alpha 33 · Operator guide
 
-Version **0.35.0-alpha.32** for FasterMP build 198 (p11.203), Free Roam. Install server-side. Players receive the resource scripts and menus on connection.
+Version **0.36.0-alpha.33** for FasterMP build 198 (p11.203), Free Roam. Install server-side. Players receive the resource scripts and menus on connection.
 
 ## Before you install
 
@@ -9,7 +9,7 @@ Use compatible clients and a writable private database directory. Keep the stand
 ## Install or upgrade
 
 1. Finish active work, account for assigned vehicles, then check `players` and `objects` in the console. Stop the empty server cleanly. Back up the active resources, configuration and private data directory together.
-2. Extract **Vice-Life-0.35.0-alpha.32.zip** to staging. For an unmodified Alpha 27 installation, **Vice-Life-Alpha-27-to-32.zip** can instead be overlaid on a copy of those five folders. This adds two folders. For customized servers, compare the full package and carry local settings forward deliberately. Preserve stores, database files and surveyed positions. Never copy test accounts or a sample database.
+2. Extract **Vice-Life-0.36.0-alpha.33.zip** to staging. For an unmodified Alpha 32 installation, **Vice-Life-Alpha-32-to-33.zip** can instead be overlaid on a copy of your resources. It changes four files in vice-evening and vice-places. Keep the other five folders. For customized servers, compare the full package and carry local settings forward deliberately. Preserve stores, database files and surveyed positions. Never copy test accounts or a sample database.
 3. Copy the seven named folders from the staged `resources/` into the server's configured resource directory. Avoid an extra nested `resources/resources`. Keep stock resources intact. Start the host and check each module, storage startup and the Online connection. Keep any held receipt for review if a service fails.
 4. For rollback, stop while empty and restore the previous module set and configuration. Use the matching data snapshot only if required and reconcile any newer transactions first. Never replay or clear a pending payment to fix a menu.
 
@@ -25,7 +25,7 @@ Use compatible clients and a writable private database directory. Keep the stand
 
 ## One outing for two
 
-Check both balances and pick an existing destination. Use F3 to compare two specials and back out. Both GPS routes should stay put. Choose a shared stop, walk to a confirmed counter, pack free coffee and offer it to your partner. Check that declining leaves the order with the sender. Accept once and compare balances again. Open the wardrobe, close it and check movement on both screens. Reconnect and check saved looks. Record the first step that needed instructions.
+Check both balances and pick an existing destination. Use F3 to compare two specials and back out. Both GPS routes should stay put. Choose a shared stop, walk to a confirmed counter, pack free coffee and offer it to your partner. Check that declining leaves the order with the sender. Accept once and compare balances again. Have one partner share a fitting-room pin while the other browses Places. Check that the selection and GPS stay put until they choose a route. Open the wardrobe, close it and check movement on both screens. Reconnect and check saved looks. Record the first step that needed instructions.
 
 ## Limits
 

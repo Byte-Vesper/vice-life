@@ -6,12 +6,12 @@ header,footer,.row,.primary,.secondary,aside,.resume{display:flex;align-items:ce
 header,aside,.primary,.resume{background:var(--teal);color:#fff}
 header{padding:0 14px 0 20px;min-height:52px}header svg,.icon{flex:none}header svg{color:var(--gold)}
 header i{font:bold italic 19px Georgia,serif;flex:1}header span{color:#9be7d7;font-weight:600;font-size:13px;max-width:37%;max-height:44px;overflow:auto}
-main{padding:16px 20px 6px;overflow-y:auto;scrollbar-width:thin;min-height:0;overscroll-behavior:contain}
+main{padding:16px 20px 6px;overflow-y:auto;scrollbar-width:thin;min-height:0;overscroll-behavior:contain;scroll-padding-block:6px}
 small{display:block;font-weight:700;letter-spacing:.065em;font-size:11px;text-transform:uppercase}
 main>small:before{content:"";display:inline-block;vertical-align:middle;width:14px;height:3px;background:var(--gold);margin-right:6px}
 h1{margin:4px 0 8px;font:700 25px/1.16 Georgia,serif;letter-spacing:-.7px}
 p{margin:0 0 12px}button{font:inherit;cursor:pointer;color:inherit;border:0;background:transparent;text-align:left;overflow-wrap:anywhere;min-height:32px}
-button:focus-visible,button.selected{outline:3px solid #f8a744;outline-offset:2px}button:hover{filter:brightness(1.12)}button:disabled{opacity:.65;cursor:default}
+button:focus-visible,button.selected:focus,section[data-pad] button:focus{outline:3px solid #f8a744;outline-offset:2px}button:hover{filter:brightness(1.12)}button:disabled{opacity:.65;cursor:default}
 header button{font-size:21px;min-width:32px;text-align:center}
 .primary,.secondary,.resume,.row{width:100%;font-weight:700}
 .primary,.secondary,.resume{border-radius:9px;min-height:45px;padding:10px 13px;margin:10px 0 5px}
@@ -33,3 +33,11 @@ aside{top:auto;bottom:7vh;flex-direction:column;align-items:stretch;gap:0;paddin
 .bill strong{text-align:right;font-variant-numeric:tabular-nums}
 .bill em{grid-column:1/-1;font:400 13px/1.4 "Segoe UI",sans-serif;color:#415960}
 @media(max-width:365px){header{padding-inline:12px;gap:6px}header i{font-size:16px}main{padding-inline:14px}.row{gap:7px}footer{padding-inline:9px}}
+main.route small[role=status]{color:#146455}
+main [role=status]:focus{outline:2px solid #f8a744;outline-offset:2px}
+@media(max-height:440px),(max-width:365px) and (max-height:560px){
+ main.route .bill{margin:6px 0;padding:6px 0;row-gap:3px}
+ main.route .row,main.route .primary{min-height:40px;padding-block:7px}
+ main.route .primary{margin:4px 0 3px}
+ main.route .counter-tip{font-size:13px;line-height:1.25;margin:0}
+}

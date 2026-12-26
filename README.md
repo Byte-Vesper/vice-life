@@ -2,9 +2,13 @@
 
 # Vice Life
 
-**Alpha 32 · City Guide** brings the crew, wardrobe, work and nearby places together on F3. Compare specials for two, take a free coffee break or meet a friend for a paid delivery. Built for private FasterMP Free Roam servers on build 198.
+**Alpha 33 · City Guide** brings the crew, wardrobe, work and nearby places together on F3. Compare specials for two, take a free coffee break or meet a friend for a paid delivery. Built for private FasterMP Free Roam servers on build 198.
 
-[**Download the server ZIP**](https://github.com/Byte-Vesper/vice-life/raw/v0.35.0-alpha.32/downloads/Vice-Life-0.35.0-alpha.32.zip) · [**Upgrade from Alpha 27**](https://github.com/Byte-Vesper/vice-life/raw/v0.35.0-alpha.32/downloads/Vice-Life-Alpha-27-to-32.zip) · [Checksums](downloads/SHA256SUMS.txt) · [Install and play together](VICE-LIFE.md)
+[**Download the server ZIP**](https://github.com/Byte-Vesper/vice-life/raw/v0.36.0-alpha.33/downloads/Vice-Life-0.36.0-alpha.33.zip) · [**Upgrade from Alpha 32**](https://github.com/Byte-Vesper/vice-life/raw/v0.36.0-alpha.33/downloads/Vice-Life-Alpha-32-to-33.zip) · [Checksums](downloads/SHA256SUMS.txt) · [Install and play together](VICE-LIFE.md)
+
+## Find your way back
+
+Back returns to the choice you were reviewing. If a friend shares a fitting-room pin while you browse, you can keep your place or review the invitation. A changed stop needs a fresh route choice. When the guide loses a route reply, check your map before trying again.
 
 ## A coffee stop for two
 
@@ -110,8 +114,8 @@ In **Two of a Kind**, the spotter sorts out two reports while the driver brings 
 
 Use the [operator guide](VICE-LIFE.md) for installation, backup, rollback and a two-player outing. Players need compatible game and FasterMP installations. This download contains server resources and their client scripts. It includes no game or FasterMP binaries.
 
-With Node 22.10+, Luau CLI and PowerShell 7, run `node check.mjs`, `./Package.ps1`, then `./tests/Verify-Upgrade.ps1`. Set `LUAU` and `LUAU_COMPILE` if the tools are outside PATH. The release checks cover the seven manifests, declared assets, Luau compilation, JS syntax, the shopping defaults and the exact reviewed file list. Packaging verifies both ZIPs against source. The upgrade check starts from the pinned public Alpha 27 ZIP.
+With Node 22.10+, Luau CLI and PowerShell 7, run `node check.mjs`, `./Package.ps1`, then `./tests/Verify-Upgrade.ps1`. Set `LUAU` and `LUAU_COMPILE` if the tools are outside PATH. The release checks cover the seven manifests, declared assets, Luau compilation, JS syntax, the shopping defaults and the exact reviewed file list. Packaging verifies both ZIPs against source. The upgrade check starts from the pinned public Alpha 32 ZIP.
 
-The [Alpha 27 tag](https://github.com/Byte-Vesper/vice-life/tree/v0.30.0-alpha.27) preserves the earlier regression harness, guides and upgrades. Older activity notes and fixtures in this repository describe their original builds. The Alpha 32 operator guide takes precedence for controls and payments.
+The [Alpha 27 tag](https://github.com/Byte-Vesper/vice-life/tree/v0.30.0-alpha.27) preserves the earlier regression harness, guides and upgrades. Older activity notes and fixtures in this repository describe their original builds. The Alpha 33 operator guide takes precedence for controls and payments.
 
 [Catalog and map credits](docs/CREDITS.md) · Independent community project, unaffiliated with FasterMP or the game publisher.

@@ -5,7 +5,7 @@ $version=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'VERSION')).Trim()
 if ($version -notmatch '^\d+\.\d+\.\d+-alpha\.\d+$') {throw 'Unexpected release number'}
 & node (Join-Path $PSScriptRoot 'check.mjs')
 if ($LASTEXITCODE -ne 0) {throw 'Offline tests failed'}
-$manifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'tests/alpha32-files.json') -Raw | ConvertFrom-Json -AsHashtable
+$manifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'tests/alpha33-files.json') -Raw | ConvertFrom-Json -AsHashtable
 $entries=@('VICE-LIFE.md')+@($manifest.Keys | Sort-Object)
 foreach($name in $manifest.Keys){if((Get-FileHash -LiteralPath (Join-Path $PSScriptRoot $name)).Hash -ne $manifest[$name]){throw "Unreviewed resource $name"}}
 $guide=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'VICE-LIFE.md'))
@@ -46,8 +46,8 @@ function Write-ViceLifeArchive([string]$BasePath,[string[]]$Entries,[string]$Fil
 }
 Write-ViceLifeArchive $PSScriptRoot $entries "Vice-Life-$version.zip"
 $archives=@("Vice-Life-$version.zip")
-$prior=Join-Path $PSScriptRoot 'downloads/Vice-Life-0.30.0-alpha.27.zip'
-if((Get-FileHash -LiteralPath $prior).Hash -ne '573a8103a819e7857f1d427133d1e501267c97a6250aeeec01723e9a65669da4'){throw 'Unknown Alpha 27 archive'}
+$prior=Join-Path $PSScriptRoot 'downloads/Vice-Life-0.35.0-alpha.32.zip'
+if((Get-FileHash -LiteralPath $prior).Hash -ne '0719090eb0f390fa897b80d786a94a963732f197666adee8e2837c9158496f91'){throw 'Unknown Alpha 32 archive'}
 $zip=[IO.Compression.ZipFile]::OpenRead($prior)
 $patch=@{}
 foreach($path in $manifest.Keys){$patch[$path]=$true}
@@ -60,7 +60,7 @@ try {
         try {if((Get-FileHash -InputStream $s).Hash -eq $manifest[$path]){$patch.Remove($path)}} finally {$s.Dispose()}
     }
 } finally {$zip.Dispose()}
-$name='Vice-Life-Alpha-27-to-32.zip'
+$name='Vice-Life-Alpha-32-to-33.zip'
 Write-ViceLifeArchive $PSScriptRoot @($patch.Keys | Sort-Object) $name
 $archives+=$name
 $lines=foreach($name in $archives){

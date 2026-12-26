@@ -62,7 +62,7 @@ for(const name of modules){
 for(const cmd of ['wardrobe','showroom','coop','recovery'])assert(commands.has(cmd));
 const {createHash}=await import('node:crypto');
 const resources=list('resources');
-const manifest=JSON.parse(read('tests/alpha32-files.json'));
+const manifest=JSON.parse(read('tests/alpha33-files.json'));
 assert.equal(resources.length,141);
 assert.equal(scripts,84);
 const actual=Object.fromEntries(resources.map(k=>['resources/'+k,createHash('sha256').update(fs.readFileSync(path.join(root,'resources',k))).digest('hex')]));

@@ -354,14 +354,15 @@ on("resource_stopped",cleanup)
 -- The original resource remains the only writer of public GPS routes.
 local board,allowed=nil,{}
 local boardSeq=700000000
-provide("guide_board",function(kind,key,view)
-    if invoking()~="vice-evening" or stopped then return false end
+provide("guide_board",function(kind,key,view,request)
+    if invoking()~="vice-evening" or stopped or type(request)~="number" or request%1~=0 or request<1 then return false end
     if kind=="list" then
-        boardSeq+=1;board={seq=boardSeq,view=view,expires=now()+10};allowed={}
+        boardSeq+=1;board={seq=boardSeq,view=view,request=request,expires=now()+10};allowed={}
         ask({action="directory",seq=boardSeq})
         return true
     end
-    if kind=="route" and board and board.view==view and now()<board.expires and allowed[key] then
+    if kind=="route" and board and board.ready and board.view==view and board.request==request
+        and now()<board.expires and allowed[key] then
         board=nil;allowed={}
         ask({action="route",key=key})
         return true
@@ -369,19 +370,26 @@ provide("guide_board",function(kind,key,view)
     return false
 end)
 net.on("places:directory",function(d)
-    if not board or d.seq~=board.seq or now()>=board.expires then return end
-    local items={}
-    board.expires=now()+90
-    for _,group in {d.locations or {},d.services or {}} do
+    if stopped or not board or board.ready or type(d)~="table" or d.seq~=board.seq or now()>=board.expires then return end
+    if type(d.locations)~="table" or type(d.services)~="table" or type(d.busy)~="boolean" then return end
+    local items,keys={},{}
+    for _,group in {d.locations,d.services} do
         for _,s in group do
-            if type(s.key)=="string" and type(s.name)=="string" then
-                allowed[s.key]=not d.busy
-                table.insert(items,{key=s.key,name=s.name,kind=s.kind,distance=s.distance,locked=d.busy,sample=s.sample})
-            end
+            if type(s)~="table" or type(s.key)~="string" or type(s.name)~="string"
+                or type(s.distance)~="number" or not (s.distance>=0 and s.distance<math.huge) then return end
+            keys[s.key]=not d.busy
+            table.insert(items,{key=s.key,name=s.name,kind=s.kind,distance=s.distance,locked=d.busy,sample=s.sample})
         end
     end
     table.sort(items,function(a,b)
         return if a.distance==b.distance then a.key<b.key else a.distance<b.distance
     end)
-    pcall(call,"vice-evening","guide_result",board.view,items)
+    -- A second packet cannot extend the grant or unlock a protected route.
+    local current=board
+    current.ready=true
+    local ok,accepted=pcall(call,"vice-evening","guide_result",current.view,items,current.request)
+    if board==current and ok and accepted==true then
+        current.expires=now()+90
+        allowed=keys
+    end
 end)
